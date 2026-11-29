@@ -28,12 +28,23 @@ export function Toaster() {
   );
 }
 
-/** Roda uma ação e mostra o erro (ex.: sem espaço) num aviso. */
-export function attempt(fn: () => void, ok?: string) {
+const fail = (e: unknown) => toast(e instanceof Error ? e.message : "Não deu para salvar.");
+
+/** Roda uma ação (que pode ser assíncrona) e mostra o erro num aviso. */
+export function attempt(fn: () => unknown, ok?: string): Promise<boolean> {
   try {
-    fn();
-    if (ok) toast(ok);
+    return Promise.resolve(fn()).then(
+      () => {
+        if (ok) toast(ok);
+        return true;
+      },
+      (e) => {
+        fail(e);
+        return false;
+      },
+    );
   } catch (e) {
-    toast(e instanceof Error ? e.message : "Não deu para salvar.");
+    fail(e);
+    return Promise.resolve(false);
   }
 }

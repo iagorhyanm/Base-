@@ -100,11 +100,11 @@ export default function Agenda() {
                 <div style={{ fontSize: 13, marginTop: 2 }} className="muted">{e.place}</div>
                 <div className="row" style={{ gap: 6, marginTop: 8 }}>
                   <div className="faces" aria-hidden="true">
-                    {FACES.map((c) => (
+                    {FACES.slice(0, Math.min(3, going)).map((c) => (
                       <span key={c} className="avatar" style={{ width: 22, height: 22, background: c, borderWidth: 2, borderColor: "var(--surface)", marginRight: -8 }} />
                     ))}
                   </div>
-                  <span style={{ fontSize: 12, color: "var(--text-3)", marginLeft: 8 }}>{going} vão</span>
+                  <span style={{ fontSize: 12, color: "var(--text-3)", marginLeft: going ? 8 : 0 }}>{going === 0 ? "Ninguém confirmou ainda" : going === 1 ? "1 vai" : `${going} vão`}</span>
                 </div>
               </div>
             </>

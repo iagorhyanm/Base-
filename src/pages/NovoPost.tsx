@@ -15,7 +15,6 @@ const TIPOS: { tag: PostTag; label: string; Icon: typeof Camera }[] = [
   { tag: "Enquete", label: "Enquete", Icon: BarChart3 },
 ];
 
-const MARCAR = ["PG Norte", "PG Sul", "PG Leste", `Lição ${licao.number}`];
 const QUEM_VE = ["Toda a Base", "Só o meu PG"];
 
 export default function NovoPost() {
@@ -28,14 +27,16 @@ export default function NovoPost() {
   const [linked, setLinked] = useState(s.user.pg);
   const [audience, setAudience] = useState(QUEM_VE[0]);
   const [opts, setOpts] = useState(["", ""]);
+  const [busy, setBusy] = useState(false);
 
   const pollOk = tag !== "Enquete" || opts.filter((o) => o.trim()).length >= 2;
-  const canPost = caption.trim().length > 0 && pollOk;
+  const canPost = caption.trim().length > 0 && pollOk && !busy;
 
   const publish = () => {
     if (!canPost) return;
-    attempt(() => {
-      createPost({
+    setBusy(true);
+    attempt(async () => {
+      await createPost({
         tag,
         caption: caption.trim(),
         image: tag === "Enquete" ? undefined : image,
@@ -45,7 +46,7 @@ export default function NovoPost() {
       });
       toast("Post publicado no feed");
       navigate("/");
-    });
+    }).finally(() => setBusy(false));
   };
 
   return (
@@ -53,7 +54,7 @@ export default function NovoPost() {
       <header className="topbar" style={{ justifyContent: "space-between", paddingBottom: 20 }}>
         <BackButton close label="Fechar" />
         <h1 className="h2" style={{ fontSize: 18 }}>Novo post</h1>
-        <button type="button" className="pill lime" disabled={!canPost} onClick={publish}>Postar</button>
+        <button type="button" className="pill lime" disabled={!canPost} onClick={publish}>{busy ? "Postando..." : "Postar"}</button>
       </header>
 
       <div className="px stack">
@@ -159,7 +160,7 @@ export default function NovoPost() {
           <label className="list-row">
             <span>Marcar PG ou lição</span>
             <select value={linked} onChange={(e) => setLinked(e.target.value)}>
-              {[...new Set([s.user.pg, ...MARCAR])].map((m) => <option key={m}>{m}</option>)}
+              {[...new Set([s.user.pg, ...s.pgs, `Lição ${licao.number}`].filter(Boolean))].map((m) => <option key={m}>{m}</option>)}
             </select>
           </label>
           <label className="list-row">

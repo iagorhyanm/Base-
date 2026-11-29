@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Pin, Send } from "lucide-react";
 import { sendPGMessage, votePGPoll, useAppState } from "../data/store";
-import { ME } from "../data/seed";
 import { BackButton } from "../components/BackButton";
 import { attempt } from "../components/Toast";
 import { clock } from "../utils";
@@ -11,8 +10,7 @@ export default function ChatPG() {
   const pg = s.pg;
   const [text, setText] = useState("");
   const endRef = useRef<HTMLDivElement>(null);
-  const [nextWhen, nextWhere] = pg.next.split("|");
-
+  
   useEffect(() => {
     endRef.current?.scrollIntoView({ block: "end" });
   }, [pg.messages.length]);
@@ -32,20 +30,20 @@ export default function ChatPG() {
         </span>
         <div className="grow">
           <h1 style={{ margin: 0, fontWeight: 800, fontSize: 16 }}>{pg.name}</h1>
-          <div className="small muted">{pg.members} membros · líder: {pg.leader}</div>
+          <div className="small muted">{pg.members} {pg.members === 1 ? "membro" : "membros"} no app · líder: {pg.leader}</div>
         </div>
       </header>
 
       <div className="card sm row" style={{ margin: "12px 20px 0", padding: "12px 14px" }}>
         <Pin size={20} color="var(--lime)" aria-hidden="true" />
         <div className="grow" style={{ fontSize: 13 }}>
-          <span className="sr-only">Próximo encontro: </span><b>{nextWhen}</b> {nextWhere}
+          <span className="sr-only">Próximo encontro: </span><b>{pg.next}</b> {pg.nextPlace}
         </div>
       </div>
 
       <div style={{ flex: 1, overflowY: "auto", padding: "16px 20px", display: "flex", flexDirection: "column", gap: 10 }} aria-label="Mensagens" role="log">
         {pg.messages.map((m, i) => {
-          const me = m.authorId === ME;
+          const me = m.authorId === s.user.id;
           const showName = !me && pg.messages[i - 1]?.authorId !== m.authorId;
           return (
             <div key={m.id} style={{ display: "flex", flexDirection: "column", alignSelf: me ? "flex-end" : "flex-start", maxWidth: "78%" }}>
@@ -64,18 +62,22 @@ export default function ChatPG() {
           );
         })}
 
+        {pg.messages.length === 0 && (
+          <p className="muted small" style={{ textAlign: "center" }}>Ninguém falou nada ainda. Manda um oi pro PG!</p>
+        )}
+        {pg.poll && (
         <div className="card sm" style={{ alignSelf: "flex-start", width: "78%", borderRadius: 18 }}>
           <div className="kicker">Enquete</div>
-          <div style={{ fontWeight: 700, fontSize: 14, margin: "4px 0 10px" }}>{pg.poll.question}</div>
+          <div style={{ fontWeight: 700, fontSize: 14, margin: "4px 0 10px" }}>{pg.poll?.question}</div>
           <div className="stack" style={{ gap: 6 }}>
-            {pg.poll.options.map((o, i) => (
+            {pg.poll!.options.map((o, i) => (
               <button
                 key={o.label}
                 type="button"
-                className={`opt surface${pg.poll.myVote === i ? " mine" : ""}`}
-                aria-pressed={pg.poll.myVote === i}
+                className={`opt surface${pg.poll!.myVote === i ? " mine" : ""}`}
+                aria-pressed={pg.poll!.myVote === i}
                 onClick={() => attempt(() => votePGPoll(i))}
-                style={{ background: pg.poll.myVote === i ? "var(--line)" : "transparent" }}
+                style={{ background: pg.poll!.myVote === i ? "var(--line)" : "transparent" }}
               >
                 <span className="lbl" style={{ fontSize: 13 }}>{o.label}</span>
                 <span className="muted" style={{ fontSize: 13 }}>{o.votes}</span>
@@ -83,6 +85,7 @@ export default function ChatPG() {
             ))}
           </div>
         </div>
+        )}
         <div ref={endRef} />
       </div>
 

@@ -136,18 +136,21 @@ export interface PGMessage {
 }
 
 export interface PGPoll {
+  id: string;
   question: string;
   options: PollOption[];
   myVote?: number;
 }
 
 export interface PG {
+  id: string;
   name: string;
   members: number;
   leader: string;
   next: string;
+  nextPlace: string;
   messages: PGMessage[];
-  poll: PGPoll;
+  poll: PGPoll | null;
 }
 
 export type LiveKind = "enquete" | "quiz" | "pergunta" | "aviso";
@@ -196,16 +199,22 @@ export interface Story {
 }
 
 export interface AppState {
-  version: number;
+  /** Já carregou os dados do servidor. */
+  ready: boolean;
+  /** Este aparelho ainda não tem conta: mostra a tela de boas-vindas. */
+  needsOnboarding: boolean;
+  /** Falha ao falar com o servidor (mensagem para o usuário). */
+  error?: string;
   user: User;
   posts: Post[];
   events: Event[];
   classGoing: boolean;
-  classGoingBase: number;
+  classGoingCount: number;
   studyDone: LessonDayKey[];
   answers: StudyAnswer[];
   prayers: PrayerRequest[];
-  prayersWeekBase: number;
+  prayersWeek: number;
+  pgs: string[];
   pg: PG;
   live: LiveMoment | null;
   notifications: Notification[];

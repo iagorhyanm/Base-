@@ -3,7 +3,6 @@ import { Navigate, useParams } from "react-router-dom";
 import { BookOpen } from "lucide-react";
 import type { LessonDayKey } from "../types";
 import { saveAnswer, setStudyDone, useAppState } from "../data/store";
-import { ME } from "../data/seed";
 import { licao } from "../data/licao";
 import { BackButton } from "../components/BackButton";
 import { Avatar } from "../components/Avatar";
@@ -18,7 +17,7 @@ export default function Estudo() {
   const key = (dia === "hoje" ? todayLessonKey() : dia) as LessonDayKey | null;
   const day = licao.days.find((d) => d.key === key);
   const s = useAppState();
-  const mine = s.answers.find((a) => a.day === key && a.authorId === ME);
+  const mine = s.answers.find((a) => a.day === key && a.authorId === s.user.id);
   const [text, setText] = useState(mine?.text ?? "");
   const [shared, setShared] = useState(mine?.shared ?? true);
   const [size, setSize] = useState(0);
@@ -109,7 +108,7 @@ export default function Estudo() {
               <div key={a.id} className="card sm" style={{ padding: "12px 14px" }}>
                 <div className="row" style={{ gap: 8 }}>
                   <Avatar ini={a.ini} color={a.color} size={26} fontSize={10} />
-                  <span style={{ fontWeight: 700, fontSize: 13 }}>{a.authorId === ME ? `${a.name} (você)` : a.name}</span>
+                  <span style={{ fontWeight: 700, fontSize: 13 }}>{a.authorId === s.user.id ? `${a.name} (você)` : a.name}</span>
                 </div>
                 <p style={{ margin: "6px 0 0", fontSize: 14, lineHeight: 1.45, color: "var(--text-body)" }}>{a.text}</p>
               </div>
@@ -124,8 +123,8 @@ export default function Estudo() {
           className={`cta${done ? " done" : ""}`}
           aria-pressed={done}
           onClick={() =>
-            attempt(() => {
-              setStudyDone(day.key, !done);
+            attempt(async () => {
+              await setStudyDone(day.key, !done);
               if (!done) toast(`Estudo feito! ${s.user.studyStreak + 1} dias seguidos`);
             })
           }

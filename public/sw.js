@@ -1,5 +1,5 @@
 // Service worker simples: páginas pela rede (com cópia offline) e arquivos estáticos do cache.
-const CACHE = "base21-v1";
+const CACHE = "base21-v2";
 
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(CACHE).then((c) => c.addAll(["/", "/manifest.webmanifest", "/icon.svg"])));
@@ -15,7 +15,10 @@ self.addEventListener("activate", (event) => {
 
 self.addEventListener("fetch", (event) => {
   const req = event.request;
-  if (req.method !== "GET" || new URL(req.url).origin !== self.location.origin) return;
+  const url = new URL(req.url);
+  if (req.method !== "GET" || url.origin !== self.location.origin) return;
+  // O servidor de dados (PocketBase) fica em /api e /_ no mesmo domínio: nunca guardar em cache.
+  if (url.pathname.startsWith("/api/") || url.pathname.startsWith("/_/")) return;
 
   if (req.mode === "navigate") {
     event.respondWith(

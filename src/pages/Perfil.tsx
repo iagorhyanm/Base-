@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { Camera, ChevronRight, HandHeart, Pencil, Radio } from "lucide-react";
-import { resetAll, setCoordinator, updateProfile, useAppState, useCoordinator } from "../data/store";
-import { ME } from "../data/seed";
+import { setCoordinator, updateProfile, useAppState, useCoordinator } from "../data/store";
+import { AVATAR_COLORS } from "../data/seed";
 import { Avatar } from "../components/Avatar";
 import { Modal } from "../components/Modal";
 import { Switch } from "../components/Switch";
@@ -10,8 +10,6 @@ import { attempt, toast } from "../components/Toast";
 import { initials, resizeImage } from "../utils";
 
 const ABAS = ["Posts", "Salvos", "Testemunhos"] as const;
-const PGS = ["PG Norte", "PG Sul", "PG Leste", "PG Oeste"];
-const CORES = ["#C8F169", "#9FD4B0", "#E6C99A", "#F2EAD9", "#BFC9BC"];
 
 export default function Perfil() {
   const s = useAppState();
@@ -32,7 +30,7 @@ export default function Perfil() {
     { t: "VM", l: "Verso memorizado", bg: "#E6C99A", on: u.verseMemorized },
   ];
   const posts = s.posts.filter((p) =>
-    aba === "Posts" ? p.authorId === ME : aba === "Salvos" ? p.saved : p.authorId === ME && p.tag === "Testemunho",
+    aba === "Posts" ? p.authorId === u.id : aba === "Salvos" ? p.saved : p.authorId === u.id && p.tag === "Testemunho",
   );
 
   return (
@@ -139,19 +137,6 @@ export default function Perfil() {
             <span className="row"><HandHeart size={18} color="var(--sand)" aria-hidden="true" /> Mural de oração</span>
             <ChevronRight size={18} aria-hidden="true" />
           </Link>
-          <button
-            type="button"
-            className="list-row"
-            style={{ width: "100%", border: 0, borderTop: "1px solid var(--line)", background: "transparent", color: "var(--sand)" }}
-            onClick={() => {
-              if (confirm("Apagar tudo o que você fez e voltar aos dados de exemplo?")) {
-                resetAll();
-                toast("Dados de exemplo restaurados");
-              }
-            }}
-          >
-            Restaurar dados de exemplo
-          </button>
         </div>
       </div>
 
@@ -161,7 +146,9 @@ export default function Perfil() {
 }
 
 function EditarPerfil({ onClose }: { onClose: () => void }) {
-  const u = useAppState().user;
+  const s = useAppState();
+  const u = s.user;
+  const [saving, setSaving] = useState(false);
   const [f, setF] = useState({ name: u.name, username: u.username, pg: u.pg, bio: u.bio, avatarColor: u.avatarColor, avatarImage: u.avatarImage, coverImage: u.coverImage });
 
   const pick = (field: "avatarImage" | "coverImage", max: number) => async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -181,10 +168,11 @@ function EditarPerfil({ onClose }: { onClose: () => void }) {
         className="stack"
         onSubmit={(e) => {
           e.preventDefault();
-          attempt(() => {
-            updateProfile({ ...f, name: f.name.trim() || u.name, username: f.username.replace(/^@/, "").trim() || u.username });
+          setSaving(true);
+          attempt(async () => {
+            await updateProfile({ ...f, name: f.name.trim() || u.name, username: f.username.replace(/^@/, "").trim() || u.username });
             onClose();
-          }, "Perfil atualizado");
+          }, "Perfil atualizado").finally(() => setSaving(false));
         }}
       >
         <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
@@ -203,7 +191,7 @@ function EditarPerfil({ onClose }: { onClose: () => void }) {
         <fieldset style={{ border: 0, padding: 0, margin: 0 }}>
           <legend className="label">Cor do avatar</legend>
           <div className="row" style={{ gap: 8 }}>
-            {CORES.map((c) => (
+            {AVATAR_COLORS.map((c) => (
               <button
                 key={c}
                 type="button"
@@ -226,14 +214,14 @@ function EditarPerfil({ onClose }: { onClose: () => void }) {
         <div>
           <label htmlFor="pg" className="label">PG</label>
           <select id="pg" className="field" value={f.pg} onChange={(e) => setF({ ...f, pg: e.target.value })}>
-            {[...new Set([f.pg, ...PGS])].map((p) => <option key={p}>{p}</option>)}
+            {[...new Set([f.pg, ...s.pgs].filter(Boolean))].map((p) => <option key={p}>{p}</option>)}
           </select>
         </div>
         <div>
           <label htmlFor="bio" className="label">Bio</label>
           <textarea id="bio" rows={3} className="field" value={f.bio} onChange={(e) => setF({ ...f, bio: e.target.value })} />
         </div>
-        <button type="submit" className="cta">Salvar</button>
+        <button type="submit" className="cta" disabled={saving}>{saving ? "Salvando..." : "Salvar"}</button>
       </form>
     </Modal>
   );

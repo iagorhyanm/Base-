@@ -52,7 +52,7 @@ export const clock = (ts: number) => {
   return `${d.getHours()}h${String(d.getMinutes()).padStart(2, "0")}`;
 };
 
-/** Reduz uma imagem para caber no localStorage (JPEG, lado maior = max). */
+/** Reduz uma imagem antes de enviar (JPEG, lado maior = max). */
 export const resizeImage = (file: File, max = 1080, quality = 0.8): Promise<string> =>
   new Promise((resolve, reject) => {
     const reader = new FileReader();

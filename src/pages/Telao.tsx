@@ -1,10 +1,9 @@
-import { liveKindLabel, momentResults, useAppState, useOnlineCount } from "../data/store";
+import { liveKindLabel, momentResults, useAppState } from "../data/store";
 import { LiveResults } from "../components/LiveResults";
 
 /** Tela cheia para projetar na sala. Abra em /telao no computador do projetor. */
 export default function Telao() {
   const s = useAppState();
-  const online = useOnlineCount();
   const m = s.live;
   const live = m?.status === "live";
 
@@ -34,7 +33,7 @@ export default function Telao() {
             {m.kind === "aviso" ? null : <LiveResults moment={m} big />}
           </div>
           <footer className="muted" style={{ fontSize: "clamp(16px, 1.6vw, 26px)" }}>
-            {Math.min(momentResults(m).interacted, online)} de {online} já interagiram
+            {momentResults(m).interacted} jovens já interagiram
           </footer>
         </>
       ) : (

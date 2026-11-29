@@ -7,7 +7,7 @@ import { Avatar } from "../components/Avatar";
 import { attempt, toast } from "../components/Toast";
 import { isoDate, nextSaturday, shortDate } from "../utils";
 
-const FACES: [string, string][] = [["AC", "#F2EAD9"], ["JP", "#9FD4B0"], ["LU", "#E6C99A"], ["MA", "#BFC9BC"], ["RA", "#C8F169"]];
+const CORES = ["#F2EAD9", "#9FD4B0", "#E6C99A", "#BFC9BC", "#C8F169"];
 
 async function convidar() {
   const text = "Bora pra Escola Sabatina da Base Jovem? Sábado, 9h, na Comunidade 21.";
@@ -79,11 +79,15 @@ export default function Sabado() {
             <h2 className="h2">Quem vai</h2>
             <span className="muted" style={{ fontSize: 13 }}>{going} confirmados</span>
           </div>
-          <div className="faces" style={{ marginTop: 10 }}>
-            {s.classGoing && <Avatar ini="EU" color={s.user.avatarColor} image={s.user.avatarImage} label="Você" />}
-            {FACES.map(([t, c]) => <Avatar key={t} ini={t} color={c} />)}
-            <Avatar ini={`+${going - FACES.length - (s.classGoing ? 1 : 0)}`} color="#F2EAD9" fontSize={12} />
-          </div>
+          {going === 0 ? (
+            <p className="muted small" style={{ margin: "8px 0 0" }}>Ninguém confirmou ainda. Seja o primeiro!</p>
+          ) : (
+            <div className="faces" style={{ marginTop: 10 }}>
+              {s.classGoing && <Avatar ini="EU" color={s.user.avatarColor} image={s.user.avatarImage} label="Você" />}
+              {CORES.slice(0, Math.min(5, going - (s.classGoing ? 1 : 0))).map((c) => <Avatar key={c} ini="" color={c} />)}
+              {going > 6 && <Avatar ini={`+${going - 6}`} color="#F2EAD9" fontSize={12} />}
+            </div>
+          )}
         </section>
 
         <div className="card dashed row" style={{ gap: 12 }}>
@@ -98,7 +102,7 @@ export default function Sabado() {
             type="button"
             className={`pill sm ${checkedToday ? "surface" : "lime"}`}
             disabled={checkedToday}
-            onClick={() => attempt(() => checkinClass() && toast("Presença marcada! +1 sábado"))}
+            onClick={() => attempt(async () => (await checkinClass()) && toast("Presença marcada! +1 sábado"))}
           >
             {checkedToday ? "Presente" : "Marcar presença"}
           </button>

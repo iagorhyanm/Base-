@@ -2,7 +2,7 @@ import { useEffect } from "react";
 import { Route, Routes, useLocation } from "react-router-dom";
 import { BottomNav } from "./components/BottomNav";
 import { Toaster } from "./components/Toast";
-import { startDemoClass, useCoordinator } from "./data/store";
+import { init, setRoute, startTelao, useAppState } from "./data/store";
 import Feed from "./pages/Feed";
 import Agenda from "./pages/Agenda";
 import Sabado from "./pages/Sabado";
@@ -15,21 +15,58 @@ import Perfil from "./pages/Perfil";
 import AoVivo from "./pages/AoVivo";
 import Telao from "./pages/Telao";
 import Notificacoes from "./pages/Notificacoes";
+import Entrar from "./pages/Entrar";
 
 const COM_BARRA = ["/", "/agenda", "/licao", "/perfil"];
 
 export default function App() {
   const { pathname, hash } = useLocation();
-  const coord = useCoordinator();
+  const s = useAppState();
+  const isTelao = pathname === "/telao";
 
-  // Modo demonstração: na aba do coordenador, a "classe de exemplo" responde aos momentos.
-  useEffect(() => (coord ? startDemoClass() : undefined), [coord]);
+  useEffect(() => {
+    if (isTelao) startTelao();
+    else init();
+    // Abre a conexão uma vez só, ao carregar o app.
+  }, []);
 
   useEffect(() => {
     if (!hash) window.scrollTo(0, 0);
   }, [pathname, hash]);
 
-  if (pathname === "/telao") return <Telao />;
+  useEffect(() => setRoute(pathname), [pathname]);
+
+  if (isTelao) return <Telao />;
+
+  if (s.error) {
+    return (
+      <main className="app px" style={{ display: "flex", flexDirection: "column", justifyContent: "center", gap: 16 }}>
+        <h1 className="title-l">Sem conexão</h1>
+        <p className="muted" style={{ margin: 0 }}>{s.error}</p>
+        <button type="button" className="cta" onClick={() => location.reload()}>Tentar de novo</button>
+      </main>
+    );
+  }
+
+  if (!s.ready) {
+    return (
+      <main className="app" style={{ display: "flex", alignItems: "center", justifyContent: "center" }} aria-busy="true">
+        <span style={{ fontFamily: "var(--font-title)", fontWeight: 900, fontSize: 40, letterSpacing: -1 }}>
+          BASE <span style={{ color: "var(--lime)", fontSize: 16 }}>21</span>
+        </span>
+        <span className="sr-only">Carregando</span>
+      </main>
+    );
+  }
+
+  if (s.needsOnboarding) {
+    return (
+      <div className="app">
+        <Entrar />
+        <Toaster />
+      </div>
+    );
+  }
 
   return (
     <div className="app">

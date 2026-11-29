@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { HandHeart } from "lucide-react";
 import { addPrayer, prayersThisWeek, toggleAnswered, togglePraying, useAppState } from "../data/store";
-import { ME } from "../data/seed";
 import { BackButton } from "../components/BackButton";
 import { Avatar } from "../components/Avatar";
 import { Modal } from "../components/Modal";
@@ -30,12 +29,15 @@ export default function Oracao() {
       </div>
 
       <div className="px stack" style={{ gap: 10 }}>
+        {s.prayers.length === 0 && (
+          <p className="muted" style={{ textAlign: "center", padding: "24px 0" }}>Nenhum pedido ainda. Pelo que a gente pode orar?</p>
+        )}
         {s.prayers.map((r) => (
           <article key={r.id} className="card">
             <div className="row">
               <Avatar ini={r.ini} color={r.color} size={34} fontSize={12} />
               <div className="grow">
-                <div style={{ fontWeight: 700, fontSize: 14 }}>{r.name}{r.authorId === ME && " (você)"}</div>
+                <div style={{ fontWeight: 700, fontSize: 14 }}>{r.name}{r.authorId === s.user.id && " (você)"}</div>
                 <div className="small muted">{r.pg ? `${r.pg} · ` : ""}{timeAgo(r.createdAt)}</div>
               </div>
               {r.answered && <span className="tag lime">Respondida</span>}
@@ -51,7 +53,7 @@ export default function Oracao() {
                 <HandHeart size={16} aria-hidden="true" />
                 {r.prayedByMe ? "Você orou" : "Estou orando"} · {r.count}
               </button>
-              {r.authorId === ME && (
+              {r.authorId === s.user.id && (
                 <button type="button" className="pill sm outline" onClick={() => attempt(() => toggleAnswered(r.id))}>
                   {r.answered ? "Desmarcar respondida" : "Marcar como respondida"}
                 </button>
