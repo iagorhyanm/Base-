@@ -1,0 +1,214 @@
+export type PostTag = "Aviso" | "Testemunho" | "Versículo" | "Enquete" | "Foto";
+
+export interface User {
+  id: string;
+  name: string;
+  username: string;
+  pg: string;
+  bio: string;
+  avatarColor: string;
+  avatarImage?: string;
+  coverImage?: string;
+  /** Dias de lição estudados (total). */
+  lessonDays: number;
+  /** Dias seguidos estudando a lição. */
+  studyStreak: number;
+  /** Sábados seguidos na classe. */
+  saturdays: number;
+  /** Data (AAAA-MM-DD) do último "Marcar presença". */
+  lastCheckin?: string;
+  prayers: number;
+  points: number;
+  invites: number;
+  verseMemorized: boolean;
+  quarterComplete: boolean;
+}
+
+export interface Comment {
+  id: string;
+  name: string;
+  text: string;
+}
+
+export interface PollOption {
+  label: string;
+  votes: number;
+}
+
+export interface Post {
+  id: string;
+  authorId: string;
+  authorName: string;
+  authorIni: string;
+  avatarColor: string;
+  pg: string;
+  createdAt: number;
+  tag: PostTag;
+  /** Imagem enviada (data URL) ou só uma cor de fundo com texto por cima. */
+  image?: string;
+  bg?: string;
+  overlay?: string;
+  caption: string;
+  amem: number;
+  amemByMe: boolean;
+  saved: boolean;
+  comments: Comment[];
+  poll?: { options: PollOption[]; myVote?: number };
+  linkedTo?: string;
+  audience: string;
+}
+
+export type EventKind = "sabado" | "pg" | "evento";
+
+export interface Event {
+  id: string;
+  /** 0 = domingo ... 6 = sábado */
+  weekday: number;
+  time: string;
+  kind: EventKind;
+  kindLabel: string;
+  title: string;
+  place: string;
+  going: number;
+  goingMe: boolean;
+  color: string;
+  href?: string;
+}
+
+export type LessonDayKey = "sabado" | "domingo" | "segunda" | "terca" | "quarta" | "quinta";
+
+export interface LessonDay {
+  key: LessonDayKey;
+  name: string;
+  /** 0 = domingo ... 6 = sábado */
+  weekday: number;
+  title: string;
+  reading: string;
+  text: string;
+  question: string;
+}
+
+export interface Lesson {
+  quarter: string;
+  number: string;
+  title: string;
+  dates: string;
+  verse: string;
+  verseRef: string;
+  teacher: string;
+  room: string;
+  discussion: string[];
+  days: LessonDay[];
+}
+
+export interface StudyAnswer {
+  id: string;
+  day: LessonDayKey;
+  authorId: string;
+  name: string;
+  ini: string;
+  color: string;
+  text: string;
+  shared: boolean;
+}
+
+export interface PrayerRequest {
+  id: string;
+  authorId: string;
+  name: string;
+  ini: string;
+  color: string;
+  pg?: string;
+  createdAt: number;
+  text: string;
+  count: number;
+  prayedByMe: boolean;
+  answered: boolean;
+}
+
+export interface PGMessage {
+  id: string;
+  authorId: string;
+  name: string;
+  color: string;
+  text: string;
+  createdAt: number;
+}
+
+export interface PGPoll {
+  question: string;
+  options: PollOption[];
+  myVote?: number;
+}
+
+export interface PG {
+  name: string;
+  members: number;
+  leader: string;
+  next: string;
+  messages: PGMessage[];
+  poll: PGPoll;
+}
+
+export type LiveKind = "enquete" | "quiz" | "pergunta" | "aviso";
+
+export interface LiveResponse {
+  userId: string;
+  option?: number;
+  word?: string;
+  ack?: boolean;
+}
+
+export interface LiveMoment {
+  id: string;
+  kind: LiveKind;
+  question: string;
+  options: string[];
+  correctIndex?: number;
+  status: "live" | "ended";
+  pinTop: boolean;
+  showResults: boolean;
+  responses: LiveResponse[];
+  launchedAt: number;
+  endedAt?: number;
+}
+
+export interface Notification {
+  id: string;
+  who: string;
+  text: string;
+  createdAt: number;
+  icon: "agenda" | "oracao" | "amem" | "licao" | "aovivo";
+  color: string;
+  href: string;
+  read: boolean;
+}
+
+export interface Story {
+  id: string;
+  label: string;
+  ini: string;
+  bg: string;
+  title: string;
+  text: string;
+  href?: string;
+  seen: boolean;
+}
+
+export interface AppState {
+  version: number;
+  user: User;
+  posts: Post[];
+  events: Event[];
+  classGoing: boolean;
+  classGoingBase: number;
+  studyDone: LessonDayKey[];
+  answers: StudyAnswer[];
+  prayers: PrayerRequest[];
+  prayersWeekBase: number;
+  pg: PG;
+  live: LiveMoment | null;
+  notifications: Notification[];
+  stories: Story[];
+  myStory?: { text: string; createdAt: number };
+}

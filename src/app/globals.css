@@ -1,9 +1,0 @@
-@import "tailwindcss";
-
-@theme inline {
-  --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
-}
-
-:root {
-  color-scheme: light dark;
-}
