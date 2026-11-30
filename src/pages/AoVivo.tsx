@@ -3,13 +3,14 @@ import { Link } from "react-router-dom";
 import { MonitorPlay, Plus, Trash2 } from "lucide-react";
 import type { LiveKind } from "../types";
 import {
-  endMoment, launchMoment, liveKindLabel, momentResults, setCoordinator, useAppState, useCoordinator, useOnlineCount,
+  endMoment, launchMoment, liveKindLabel, momentResults, useAppState, useCoordinator, useOnlineCount,
   type MomentDraft,
 } from "../data/store";
 import { modelosAoVivo } from "../data/licao";
 import { BackButton } from "../components/BackButton";
 import { LiveResults } from "../components/LiveResults";
 import { Switch } from "../components/Switch";
+import { PinDialog } from "../components/PinDialog";
 import { attempt } from "../components/Toast";
 
 const KINDS: { kind: LiveKind; hint: string }[] = [
@@ -30,6 +31,7 @@ const draftFor = (kind: LiveKind, pinTop = true, showResults = true): MomentDraf
 
 export default function AoVivo() {
   const coord = useCoordinator();
+  const [askPin, setAskPin] = useState(false);
   if (!coord) {
     return (
       <main className="page">
@@ -37,9 +39,8 @@ export default function AoVivo() {
         <div className="px stack">
           <h1 className="title-l">Painel ao vivo</h1>
           <p className="muted" style={{ margin: 0 }}>O painel é só para quem coordena a classe. Ligue o modo coordenador para usar nesta aba.</p>
-          <div className="list-box">
-            <Switch checked={false} onChange={setCoordinator}>Modo coordenador</Switch>
-          </div>
+          <button type="button" className="cta" onClick={() => setAskPin(true)}>Digitar o PIN do coordenador</button>
+          {askPin && <PinDialog onClose={() => setAskPin(false)} />}
         </div>
       </main>
     );

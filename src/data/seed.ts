@@ -2,8 +2,8 @@ import type { Story, User } from "../types";
 import { licao } from "./licao";
 
 /**
- * Dados fixos do app. A agenda, os PGs e os posts ficam no servidor (PocketBase);
- * os iniciais são criados por scripts/pocketbase-setup.mjs.
+ * Dados fixos do app. A agenda, os PGs e os posts ficam no servidor;
+ * os iniciais são criados por shared/core.js (ensureSeed).
  */
 
 /** Stories fixos do topo do feed. */
@@ -32,4 +32,5 @@ export const EMPTY_USER: User = {
   invites: 0,
   verseMemorized: false,
   quarterComplete: false,
+  rootPodiums: 0,
 };

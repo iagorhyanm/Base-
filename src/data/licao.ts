@@ -95,4 +95,8 @@ export const modelosAoVivo = {
     question: "Intervalo de 5 min. Na volta, discussão em grupos!",
     options: [] as string[],
   },
+  oracao: {
+    question: "Envelope de oração: escreva seu pedido. Alguém da Base vai orar por você a semana toda.",
+    options: [] as string[],
+  },
 };

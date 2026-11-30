@@ -22,6 +22,7 @@ export interface User {
   invites: number;
   verseMemorized: boolean;
   quarterComplete: boolean;
+  rootPodiums: number;
 }
 
 export interface Comment {
@@ -153,7 +154,7 @@ export interface PG {
   poll: PGPoll | null;
 }
 
-export type LiveKind = "enquete" | "quiz" | "pergunta" | "aviso";
+export type LiveKind = "enquete" | "quiz" | "pergunta" | "aviso" | "oracao";
 
 export interface LiveResponse {
   userId: string;
@@ -174,6 +175,41 @@ export interface LiveMoment {
   responses: LiveResponse[];
   launchedAt: number;
   endedAt?: number;
+  /** Envelope de oração: coleta -> sorteio -> revelacao. */
+  phase: "coleta" | "sorteio" | "revelacao" | null;
+  prayer: PrayerLive | null;
+}
+
+/** Pedido recebido no sorteio do Envelope de oração. */
+export interface PrayerDraw {
+  id: string;
+  momentId: string;
+  phase: "coleta" | "sorteio" | "revelacao";
+  receivedAt: number;
+  text: string;
+  scratchedAt: number | null;
+  author: { id: string; nickname: string; pg: string; avatarColor: string; avatarUrl?: string } | null;
+  anonymous: boolean;
+}
+
+/** Estado do envelope no momento ao vivo atual. */
+export interface PrayerLive {
+  letters: number;
+  visible: number;
+  drawn: number;
+  scratched: number;
+  sent: boolean;
+  draw: PrayerDraw | null;
+  list?: { id: string; text: string; hidden: boolean }[];
+}
+
+/** Jogo do Base Root em andamento (para o convite). */
+export interface RootActive {
+  id: string;
+  title: string;
+  code: string;
+  status: "lobby" | "question" | "result" | "leaderboard" | "podium";
+  index: number;
 }
 
 export interface Notification {
@@ -181,7 +217,7 @@ export interface Notification {
   who: string;
   text: string;
   createdAt: number;
-  icon: "agenda" | "oracao" | "amem" | "licao" | "aovivo";
+  icon: "agenda" | "oracao" | "amem" | "licao" | "aovivo" | "root";
   color: string;
   href: string;
   read: boolean;
@@ -220,4 +256,6 @@ export interface AppState {
   notifications: Notification[];
   stories: Story[];
   myStory?: { text: string; createdAt: number };
+  myDraws: PrayerDraw[];
+  rootActive: RootActive | null;
 }

@@ -1,12 +1,12 @@
 import { Link } from "react-router-dom";
-import { BookOpen, CalendarDays, HandHeart, Heart, Radio } from "lucide-react";
+import { BookOpen, CalendarDays, HandHeart, Heart, Radio, Trophy } from "lucide-react";
 import type { Notification } from "../types";
 import { markAllNotificationsRead, markNotificationRead, useAppState } from "../data/store";
 import { BackButton } from "../components/BackButton";
 import { attempt } from "../components/Toast";
 import { clock, DIAS_CURTOS } from "../utils";
 
-const ICONES = { agenda: CalendarDays, oracao: HandHeart, amem: Heart, licao: BookOpen, aovivo: Radio };
+const ICONES = { agenda: CalendarDays, oracao: HandHeart, amem: Heart, licao: BookOpen, aovivo: Radio, root: Trophy };
 
 const isToday = (ts: number) => new Date(ts).toDateString() === new Date().toDateString();
 

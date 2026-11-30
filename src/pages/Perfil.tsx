@@ -6,6 +6,7 @@ import { AVATAR_COLORS } from "../data/seed";
 import { Avatar } from "../components/Avatar";
 import { Modal } from "../components/Modal";
 import { Switch } from "../components/Switch";
+import { PinDialog } from "../components/PinDialog";
 import { attempt, toast } from "../components/Toast";
 import { initials, resizeImage } from "../utils";
 
@@ -17,6 +18,7 @@ export default function Perfil() {
   const u = s.user;
   const [aba, setAba] = useState<(typeof ABAS)[number]>("Posts");
   const [editing, setEditing] = useState(false);
+  const [askPin, setAskPin] = useState(false);
 
   const stats = [
     { v: u.lessonDays, l: "dias de lição", c: "var(--lime)" },
@@ -28,6 +30,7 @@ export default function Perfil() {
     { t: "1º", l: "Primeiro sábado", bg: "#F2EAD9", on: u.saturdays >= 1 },
     { t: "+3", l: "Trouxe 3 amigos", bg: "#9FD4B0", on: u.invites >= 3 },
     { t: "VM", l: "Verso memorizado", bg: "#E6C99A", on: u.verseMemorized },
+    { t: "TOP", l: "Pódio do Base Root", bg: "#B49CF0", on: u.rootPodiums > 0 },
   ];
   const posts = s.posts.filter((p) =>
     aba === "Posts" ? p.authorId === u.id : aba === "Salvos" ? p.saved : p.authorId === u.id && p.tag === "Testemunho",
@@ -46,7 +49,7 @@ export default function Perfil() {
           <Avatar ini={initials(u.name)} color={u.avatarColor} image={u.avatarImage} size={86} fontSize={30} />
         </div>
         <h1 className="title-l" style={{ marginTop: 10 }}>{u.name}</h1>
-        <div className="muted" style={{ fontSize: 13, marginTop: 2 }}>@{u.username} · {u.pg}</div>
+        <div className="muted" style={{ fontSize: 13, marginTop: 2 }}>@{u.username}{u.pg ? ` · ${u.pg}` : ""}</div>
         <p style={{ margin: "10px 0 0", fontSize: 14 }}>{u.bio}</p>
         {u.points > 0 && <span className="tag lime" style={{ display: "inline-block", marginTop: 10 }}>{u.points} pontos nos quizzes</span>}
 
@@ -123,7 +126,7 @@ export default function Perfil() {
 
         <h2 className="h2" style={{ margin: "20px 0 10px" }}>Configurações</h2>
         <div className="list-box">
-          <Switch checked={coord} onChange={(v) => { setCoordinator(v); toast(v ? "Modo coordenador ligado nesta aba" : "Modo coordenador desligado"); }}>
+          <Switch checked={coord} onChange={(v) => { if (v) setAskPin(true); else { setCoordinator(false); toast("Modo coordenador desligado"); } }}>
             <span style={{ display: "block" }}>Modo coordenador</span>
             <span className="small muted">Libera o Painel Ao Vivo nesta aba</span>
           </Switch>
@@ -141,6 +144,7 @@ export default function Perfil() {
       </div>
 
       {editing && <EditarPerfil onClose={() => setEditing(false)} />}
+      {askPin && <PinDialog onClose={() => setAskPin(false)} />}
     </main>
   );
 }
@@ -149,7 +153,7 @@ function EditarPerfil({ onClose }: { onClose: () => void }) {
   const s = useAppState();
   const u = s.user;
   const [saving, setSaving] = useState(false);
-  const [f, setF] = useState({ name: u.name, username: u.username, pg: u.pg, bio: u.bio, avatarColor: u.avatarColor, avatarImage: u.avatarImage, coverImage: u.coverImage });
+  const [f, setF] = useState({ name: u.name, pg: u.pg, bio: u.bio, avatarColor: u.avatarColor, avatarImage: u.avatarImage, coverImage: u.coverImage });
 
   const pick = (field: "avatarImage" | "coverImage", max: number) => async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -170,7 +174,7 @@ function EditarPerfil({ onClose }: { onClose: () => void }) {
           e.preventDefault();
           setSaving(true);
           attempt(async () => {
-            await updateProfile({ ...f, name: f.name.trim() || u.name, username: f.username.replace(/^@/, "").trim() || u.username });
+            await updateProfile({ ...f, name: f.name.trim() || u.name });
             onClose();
           }, "Perfil atualizado").finally(() => setSaving(false));
         }}
@@ -204,12 +208,8 @@ function EditarPerfil({ onClose }: { onClose: () => void }) {
           </div>
         </fieldset>
         <div>
-          <label htmlFor="nome" className="label">Nome</label>
+          <label htmlFor="nome" className="label">Apelido</label>
           <input id="nome" className="field" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />
-        </div>
-        <div>
-          <label htmlFor="usuario" className="label">Usuário</label>
-          <input id="usuario" className="field" value={f.username} onChange={(e) => setF({ ...f, username: e.target.value })} autoCapitalize="none" />
         </div>
         <div>
           <label htmlFor="pg" className="label">PG</label>

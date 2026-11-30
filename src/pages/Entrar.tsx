@@ -43,13 +43,13 @@ export default function Entrar() {
         }}
       >
         <div>
-          <label htmlFor="nome" className="label">Como te chamam na Base?</label>
+          <label htmlFor="nome" className="label">Seu apelido na Base</label>
           <input
             id="nome"
             className="field"
-            placeholder="Seu nome"
-            autoComplete="given-name"
-            maxLength={40}
+            placeholder="Como a galera te chama"
+            autoComplete="nickname"
+            maxLength={30}
             value={name}
             onChange={(e) => setName(e.target.value)}
             autoFocus
@@ -66,7 +66,7 @@ export default function Entrar() {
           {busy ? "Entrando..." : "Entrar na Base"}
         </button>
         <p className="small muted" style={{ margin: 0, textAlign: "center" }}>
-          Sem senha: seu acesso fica guardado neste aparelho.
+          Sem senha: seu acesso fica guardado neste aparelho. Dá para trocar o apelido depois, no Perfil.
         </p>
       </form>
     </main>

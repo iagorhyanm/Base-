@@ -1,8 +1,9 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Route, Routes, useLocation } from "react-router-dom";
 import { BottomNav } from "./components/BottomNav";
 import { Toaster } from "./components/Toast";
-import { init, setRoute, startTelao, useAppState } from "./data/store";
+import { coordRequestedByUrl, init, setRoute, startTelao, useAppState } from "./data/store";
+import { PinDialog } from "./components/PinDialog";
 import Feed from "./pages/Feed";
 import Agenda from "./pages/Agenda";
 import Sabado from "./pages/Sabado";
@@ -23,6 +24,7 @@ export default function App() {
   const { pathname, hash } = useLocation();
   const s = useAppState();
   const isTelao = pathname === "/telao";
+  const [askPin, setAskPin] = useState(coordRequestedByUrl);
 
   useEffect(() => {
     if (isTelao) startTelao();
@@ -85,6 +87,7 @@ export default function App() {
         <Route path="*" element={<Feed />} />
       </Routes>
       {COM_BARRA.includes(pathname) && <BottomNav />}
+      {askPin && <PinDialog onClose={() => setAskPin(false)} />}
       <Toaster />
     </div>
   );

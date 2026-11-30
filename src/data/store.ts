@@ -1,324 +1,166 @@
 /**
  * CAMADA DE DADOS DO APP
  *
- * Todas as telas leem e alteram os dados só por aqui. Os dados ficam no
- * PocketBase da Hostinger (mesmo domínio do site, em /api) e chegam em tempo
- * real a todos os aparelhos pelas assinaturas (realtime) do PocketBase.
- *
- * Cada aparelho tem uma conta própria, criada na primeira vez que o jovem
- * diz o nome (sem senha para ele digitar: a senha fica guardada no aparelho).
+ * Todas as telas leem e alteram os dados só por aqui. Por baixo, `api.ts` fala
+ * com o servidor da Base na Hostinger (Node + MySQL) ou, sem VITE_API_URL, roda
+ * o mesmo núcleo no navegador (modo demo).
  */
 import { useEffect, useState, useSyncExternalStore } from "react";
-import PocketBase, { type RecordModel } from "pocketbase";
 import type {
   AppState, Event, LessonDayKey, LiveKind, LiveMoment, LiveResponse, Notification, PGMessage, Post, PostTag,
-  PrayerRequest, StudyAnswer, User,
+  PrayerDraw, PrayerRequest, RootActive, StudyAnswer, User,
 } from "../types";
-import { AVATAR_COLORS, EMPTY_USER, STORIES } from "./seed";
+import { EMPTY_USER, STORIES } from "./seed";
 import { licao } from "./licao";
-import { initials, isoDate, uid } from "../utils";
+import { initials, isoDate } from "../utils";
+import { call, CallError, checkPin, fileUrl, forgetIdentity, getIdentity, getPin, MODE, onChanges, setPin, uploadImage } from "./api";
 
-const PB_URL = (import.meta.env.VITE_PB_URL as string | undefined) || (import.meta.env.DEV ? "https://base.bylab21.com" : location.origin);
-export const pb = new PocketBase(PB_URL);
-pb.autoCancellation(false);
+export { MODE, serverNow } from "./api";
 
-const CRED_KEY = "base21:conta";
-type Creds = { email: string; password: string };
+/** Documento como o servidor devolve. */
+type D<T = Record<string, any>> = { id: string; ref: string; data: T; created: number; updated: number; mine: boolean; device?: string };
+type Dev = { id: string; nickname: string; profile: Record<string, any>; created: number };
 
 // ---------------------------------------------------------------- cache bruto
 
-type R = RecordModel;
-const raw: Record<string, R[]> = {};
-let me: R | null = null;
+const raw = {
+  posts: [] as D[], amens: [] as D[], comments: [] as D[], votes: [] as D[], saves: [] as D[],
+  events: [] as D[], going: [] as D[],
+  prayers: [] as D[], praying: [] as D[], draws: [] as PrayerDraw[],
+  pgs: [] as D[], polls: [] as D[], pollVotes: [] as D[], messages: [] as D[],
+  answers: [] as D[], notifications: [] as D[],
+  live: null as null | { moment: { id: string; created: number; data: any } | null; responses: { device: string; data: any }[]; prayer?: any },
+  rootActive: null as RootActive | null,
+};
+let me: Dev | null = null;
 let ready = false;
 let needsOnboarding = false;
 let error: string | undefined;
-let onlineCount = 0;
-let prayersWeek = 0;
-let pgMembers = 0;
-
-/**
- * Os dados são buscados em grupos, cada um numa chamada só (com os registros
- * ligados vindo juntos pelo "expand" do PocketBase), para pesar pouco no servidor.
- */
-type Group = "feed" | "live" | "agenda" | "prayers" | "pg" | "answers" | "notifications";
-const ALL_GROUPS: Group[] = ["feed", "live", "agenda", "prayers", "pg", "answers", "notifications"];
-
-const flat = (items: R[], rel: string) => items.flatMap((x) => (x.expand?.[rel] as R[] | undefined) ?? []);
-const lastJson: Partial<Record<Group, string>> = {};
-
-/** Busca um grupo. Devolve true se algo mudou desde a última vez. */
-async function fetchGroup(g: Group): Promise<boolean> {
-  let snapshot: unknown;
-  switch (g) {
-    case "feed": {
-      const items = (await pb.collection("posts").getList(1, 100, {
-        sort: "-created", skipTotal: true, expand: "amens_via_post,comments_via_post,post_votes_via_post,saves_via_post",
-      })).items;
-      raw.posts = items;
-      raw.amens = flat(items, "amens_via_post");
-      raw.comments = flat(items, "comments_via_post").sort((x, y) => ts(x) - ts(y));
-      raw.post_votes = flat(items, "post_votes_via_post");
-      raw.saves = flat(items, "saves_via_post");
-      snapshot = items;
-      break;
-    }
-    case "live": {
-      const items = (await pb.collection("live_moments").getList(1, 1, { sort: "-created", skipTotal: true, expand: "live_responses_via_moment" })).items;
-      raw.live_moments = items;
-      raw.live_responses = flat(items, "live_responses_via_moment");
-      snapshot = items;
-      break;
-    }
-    case "agenda": {
-      const items = await pb.collection("events").getFullList({ sort: "sort", expand: "event_going_via_event" });
-      raw.events = items;
-      raw.event_going = flat(items, "event_going_via_event");
-      snapshot = items;
-      break;
-    }
-    case "prayers": {
-      const items = (await pb.collection("prayers").getList(1, 100, { sort: "-created", skipTotal: true, expand: "prayer_praying_via_prayer" })).items;
-      raw.prayers = items;
-      raw.prayer_praying = flat(items, "prayer_praying_via_prayer");
-      snapshot = items;
-      break;
-    }
-    case "pg": {
-      const [pgs, polls] = await Promise.all([
-        pb.collection("pgs").getFullList({ sort: "sort" }),
-        pb.collection("pg_polls").getFullList({ expand: "pg_poll_votes_via_poll" }),
-      ]);
-      const pgRec = pgs.find((p) => p.name === me?.pg) ?? pgs[0];
-      const msgs = pgRec
-        ? (await pb.collection("pg_messages").getList(1, 200, { sort: "-created", skipTotal: true, filter: pb.filter("pg = {:p}", { p: pgRec.id }) })).items
-        : [];
-      raw.pgs = pgs;
-      raw.pg_polls = polls;
-      raw.pg_poll_votes = flat(polls, "pg_poll_votes_via_poll");
-      raw.pg_messages = msgs;
-      snapshot = [pgs, polls, msgs];
-      break;
-    }
-    case "answers": {
-      const items = await pb.collection("answers").getFullList({ filter: pb.filter("lesson = {:l}", { l: licao.number }) });
-      raw.answers = items;
-      snapshot = items;
-      break;
-    }
-    case "notifications": {
-      const items = (await pb.collection("notifications").getList(1, 50, { sort: "-created", skipTotal: true })).items;
-      raw.notifications = items;
-      snapshot = items;
-      break;
-    }
-  }
-  const json = JSON.stringify(snapshot);
-  const changed = json !== lastJson[g];
-  lastJson[g] = json;
-  return changed;
-}
+let counters = { online: 0, members: 0, prayersWeek: 0 };
 
 // ---------------------------------------------------------------- estado derivado
 
 const listeners = new Set<() => void>();
 let state: AppState;
-
 function emit() {
   state = build();
   listeners.forEach((l) => l());
 }
 
-const toMs = (s: string) => new Date(s.replace(" ", "T")).getTime();
-const ts = (r: R) => toMs(r.created);
-const fileUrl = (r: R, f: string) => (r[f] ? pb.files.getURL(r, r[f]) : undefined);
-const byUser = (list: R[] | undefined, userId: string) => (list ?? []).some((x) => x.user === userId);
 const arr = (v: unknown): string[] => (Array.isArray(v) ? v : []);
+function group(list: D[]) {
+  const m = new Map<string, D[]>();
+  list.forEach((x) => m.set(x.ref, [...(m.get(x.ref) ?? []), x]));
+  return m;
+}
 
 function buildUser(): User {
   if (!me) return EMPTY_USER;
+  const p = me.profile;
   return {
     id: me.id,
-    name: me.name || "Jovem da Base",
-    username: me.username || "",
-    pg: me.pg || "",
-    bio: me.bio || "",
-    avatarColor: me.avatarColor || "#C8F169",
-    avatarImage: fileUrl(me, "avatar"),
-    coverImage: fileUrl(me, "cover"),
-    lessonDays: me.lessonDays || 0,
-    studyStreak: me.studyStreak || 0,
-    saturdays: me.saturdays || 0,
-    lastCheckin: me.lastCheckin || undefined,
-    prayers: me.prayers || 0,
-    points: me.points || 0,
-    invites: me.invites || 0,
-    verseMemorized: !!me.verseMemorized,
-    quarterComplete: (me.lessonDays || 0) >= 13 * 6,
+    name: me.nickname,
+    username: me.nickname.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, ""),
+    pg: p.pg || "",
+    bio: p.bio || "",
+    avatarColor: p.avatarColor || "#C8F169",
+    avatarImage: fileUrl(p.avatarUrl),
+    coverImage: fileUrl(p.coverUrl),
+    lessonDays: p.lessonDays || 0,
+    studyStreak: p.studyStreak || 0,
+    saturdays: p.saturdays || 0,
+    lastCheckin: p.lastCheckin || undefined,
+    prayers: p.prayers || 0,
+    points: p.points || 0,
+    invites: p.invites || 0,
+    verseMemorized: !!p.verseMemorized,
+    quarterComplete: (p.lessonDays || 0) >= 13 * 6,
+    rootPodiums: p.rootPodiums || 0,
   };
-}
-
-function group(list: R[] | undefined, key: string) {
-  const m = new Map<string, R[]>();
-  (list ?? []).forEach((x) => m.set(x[key], [...(m.get(x[key]) ?? []), x]));
-  return m;
 }
 
 function build(): AppState {
   const user = buildUser();
-  const myId = user.id;
-  const amens = group(raw.amens, "post");
-  const comments = group(raw.comments, "post");
-  const votes = group(raw.post_votes, "post");
-  const saved = new Set((raw.saves ?? []).map((x) => x.post));
-
-  const posts: Post[] = (raw.posts ?? []).map((p) => {
+  const amens = group(raw.amens), comments = group(raw.comments), votes = group(raw.votes);
+  const saved = new Set(raw.saves.map((s) => s.ref));
+  const posts: Post[] = raw.posts.map((p) => {
+    const d = p.data;
     const pv = votes.get(p.id) ?? [];
-    const options = arr(p.poll?.options);
+    const options = arr(d.poll?.options);
     return {
-      id: p.id,
-      authorId: p.author || "",
-      authorName: p.authorName,
-      authorIni: p.authorIni,
-      avatarColor: p.avatarColor || "#C8F169",
-      pg: p.pg,
-      createdAt: ts(p),
-      tag: p.tag,
-      image: fileUrl(p, "image"),
-      bg: p.bg || undefined,
-      overlay: p.overlay || undefined,
-      caption: p.caption,
-      amem: amens.get(p.id)?.length ?? 0,
-      amemByMe: byUser(amens.get(p.id), myId),
-      saved: saved.has(p.id),
-      comments: (comments.get(p.id) ?? []).map((c) => ({ id: c.id, name: c.name, text: c.text })),
-      poll: options.length
-        ? {
-            options: options.map((label, i) => ({ label, votes: pv.filter((v) => v.option === i).length })),
-            myVote: pv.find((v) => v.user === myId)?.option,
-          }
-        : undefined,
-      linkedTo: p.linkedTo,
-      audience: p.audience,
+      id: p.id, authorId: p.device ?? "", authorName: d.authorName, authorIni: d.authorIni, avatarColor: d.avatarColor || "#C8F169",
+      pg: d.pg, createdAt: p.created, tag: d.tag, image: fileUrl(d.image), bg: d.bg || undefined, overlay: d.overlay || undefined,
+      caption: d.caption, amem: amens.get(p.id)?.length ?? 0, amemByMe: (amens.get(p.id) ?? []).some((a) => a.mine),
+      saved: saved.has(p.id), comments: (comments.get(p.id) ?? []).map((c) => ({ id: c.id, name: c.data.name, text: c.data.text })),
+      poll: options.length ? { options: options.map((label, i) => ({ label, votes: pv.filter((v) => v.data.option === i).length })), myVote: pv.find((v) => v.mine)?.data.option } : undefined,
+      linkedTo: d.linkedTo, audience: d.audience,
     };
   });
 
-  const going = group(raw.event_going, "event");
-  const events: Event[] = (raw.events ?? []).map((e) => ({
-    id: e.id,
-    weekday: e.weekday,
-    time: e.time,
-    kind: e.kind,
-    kindLabel: e.kindLabel,
-    title: e.title,
-    place: e.place,
-    going: going.get(e.id)?.length ?? 0,
-    goingMe: byUser(going.get(e.id), myId),
-    color: e.color || "#F2EAD9",
-    href: e.href || undefined,
-  }));
+  const going = group(raw.going);
+  const events: Event[] = raw.events
+    .map((e) => ({ ...e.data, id: e.id, going: going.get(e.id)?.length ?? 0, goingMe: (going.get(e.id) ?? []).some((g) => g.mine), href: e.data.href || undefined } as Event & { sort?: number }))
+    .sort((a, b) => ((a as { sort?: number }).sort ?? 0) - ((b as { sort?: number }).sort ?? 0));
   const classEvent = events.find((e) => e.href === "/sabado");
 
-  const praying = group(raw.prayer_praying, "prayer");
-  const prayers: PrayerRequest[] = (raw.prayers ?? []).map((p) => ({
-    id: p.id,
-    authorId: p.user || "",
-    name: p.name,
-    ini: p.ini,
-    color: p.color || "#BFC9BC",
-    pg: p.pg || undefined,
-    createdAt: ts(p),
-    text: p.text,
-    count: praying.get(p.id)?.length ?? 0,
-    prayedByMe: byUser(praying.get(p.id), myId),
-    answered: !!p.answered,
+  const praying = group(raw.praying);
+  const prayers: PrayerRequest[] = raw.prayers.map((p) => ({
+    id: p.id, authorId: p.mine ? user.id : p.device ?? "", name: p.data.name, ini: p.data.ini, color: p.data.color || "#BFC9BC",
+    pg: p.data.pg || undefined, createdAt: p.created, text: p.data.text, count: praying.get(p.id)?.length ?? 0,
+    prayedByMe: (praying.get(p.id) ?? []).some((x) => x.mine), answered: !!p.data.answered,
   }));
 
-  const answers: StudyAnswer[] = (raw.answers ?? []).map((a) => ({
-    id: a.id, day: a.day, authorId: a.user, name: a.name, ini: a.ini, color: a.color, text: a.text, shared: !!a.shared,
+  const answers: StudyAnswer[] = raw.answers.map((a) => ({
+    id: a.id, day: a.data.day, authorId: a.mine ? user.id : a.device ?? "", name: a.data.name, ini: a.data.ini, color: a.data.color, text: a.data.text, shared: !!a.data.shared,
   }));
 
-  const pgRecs = raw.pgs ?? [];
-  const pgRec = pgRecs.find((p) => p.name === user.pg) ?? pgRecs[0];
-  const poll = pgRec ? (raw.pg_polls ?? []).find((p) => p.pg === pgRec.id) : undefined;
-  const pollVotes = poll ? (raw.pg_poll_votes ?? []).filter((v) => v.poll === poll.id) : [];
-  const messages: PGMessage[] = pgRec
-    ? (raw.pg_messages ?? [])
-        .filter((m) => m.pg === pgRec.id)
-        .map((m) => ({ id: m.id, authorId: m.user, name: m.user === myId ? "Você" : m.name, color: m.color, text: m.text, createdAt: ts(m) }))
-        .sort((a, b) => a.createdAt - b.createdAt)
-    : [];
+  const pgRecs = [...raw.pgs].sort((a, b) => (a.data.sort ?? 0) - (b.data.sort ?? 0));
+  const pgRec = pgRecs.find((p) => p.data.name === user.pg) ?? pgRecs[0];
+  const poll = pgRec ? raw.polls.find((p) => p.ref === pgRec.id) : undefined;
+  const pollVotes = poll ? raw.pollVotes.filter((v) => v.ref === poll.id) : [];
+  const messages: PGMessage[] = raw.messages
+    .map((m) => ({ id: m.id, authorId: m.mine ? user.id : m.device ?? "", name: m.mine ? "Você" : m.data.name, color: m.data.color, text: m.data.text, createdAt: m.created }))
+    .sort((a, b) => a.createdAt - b.createdAt);
 
-  const lm = raw.live_moments?.[0];
+  const lm = raw.live?.moment;
   const live: LiveMoment | null = lm
     ? {
-        id: lm.id,
-        kind: lm.kind,
-        question: lm.question,
-        options: arr(lm.options),
-        correctIndex: lm.kind === "quiz" ? lm.correctIndex : undefined,
-        status: lm.status,
-        pinTop: !!lm.pinTop,
-        showResults: !!lm.showResults,
-        responses: (raw.live_responses ?? []).map((r) => ({
-          userId: r.user,
-          option: lm.kind === "enquete" || lm.kind === "quiz" ? r.option : undefined,
-          word: r.word || undefined,
-          ack: r.ack || undefined,
-        })),
-        launchedAt: ts(lm),
-        endedAt: lm.endedAt ? toMs(lm.endedAt) : undefined,
+        id: lm.id, kind: lm.data.kind, question: lm.data.question, options: arr(lm.data.options),
+        correctIndex: lm.data.kind === "quiz" ? lm.data.correctIndex : undefined, status: lm.data.status,
+        phase: lm.data.phase ?? null, pinTop: !!lm.data.pinTop, showResults: !!lm.data.showResults,
+        responses: (raw.live?.responses ?? []).map((r) => ({ userId: r.device, option: r.data.option, word: r.data.word, ack: r.data.ack })),
+        launchedAt: lm.data.startedAt ?? lm.created, endedAt: lm.data.endedAt,
+        prayer: raw.live?.prayer ?? null,
       }
     : null;
 
-  const read = new Set(arr(me?.readNotifs));
-  const joined = me ? ts(me) : 0;
-  const notifications: Notification[] = (raw.notifications ?? []).map((n) => ({
-    id: n.id, who: n.who, text: n.text, createdAt: ts(n), icon: n.icon || "agenda", color: n.color || "#C8F169", href: n.href || "/",
-    // Avisos antigos, de antes de a pessoa entrar, já contam como lidos.
-    read: read.has(n.id) || ts(n) < joined,
+  const read = new Set(arr(me?.profile.readNotifs));
+  const joined = me?.created ?? 0;
+  const notifications: Notification[] = raw.notifications.map((n) => ({
+    id: n.id, who: n.data.who, text: n.data.text, createdAt: n.created, icon: n.data.icon || "agenda", color: n.data.color || "#C8F169",
+    href: n.data.href || "/", read: read.has(n.id) || n.created < joined,
   }));
 
-  const seen = new Set(arr(me?.storiesSeen));
-
+  const seen = new Set(arr(me?.profile.storiesSeen));
   return {
-    ready,
-    needsOnboarding,
-    error,
-    user,
-    posts,
-    events,
+    ready, needsOnboarding, error, user, posts, events,
     classGoing: classEvent?.goingMe ?? false,
     classGoingCount: classEvent?.going ?? 0,
-    studyDone: arr(me?.studyDone).filter((k) => k.startsWith(`${licao.number}:`)).map((k) => k.split(":")[1] as LessonDayKey),
-    answers,
-    prayers,
-    prayersWeek,
-    pgs: pgRecs.map((p) => p.name),
+    studyDone: arr(me?.profile.studyDone).filter((k) => k.startsWith(`${licao.number}:`)).map((k) => k.split(":")[1] as LessonDayKey),
+    answers, prayers, prayersWeek: counters.prayersWeek,
+    pgs: pgRecs.map((p) => p.data.name),
     pg: {
-      id: pgRec?.id ?? "",
-      name: pgRec?.name ?? "PG",
-      members: pgMembers,
-      leader: pgRec?.leader ?? "",
-      next: pgRec?.next ?? "",
-      nextPlace: pgRec?.nextPlace ?? "",
-      messages,
-      poll: poll
-        ? {
-            id: poll.id,
-            question: poll.question,
-            options: arr(poll.options).map((label, i) => ({ label, votes: pollVotes.filter((v) => v.option === i).length })),
-            myVote: pollVotes.find((v) => v.user === myId)?.option,
-          }
-        : null,
+      id: pgRec?.id ?? "", name: pgRec?.data.name ?? "PG", members: counters.members, leader: pgRec?.data.leader ?? "",
+      next: pgRec?.data.next ?? "", nextPlace: pgRec?.data.nextPlace ?? "", messages,
+      poll: poll ? { id: poll.id, question: poll.data.question, options: arr(poll.data.options).map((label, i) => ({ label, votes: pollVotes.filter((v) => v.data.option === i).length })), myVote: pollVotes.find((v) => v.mine)?.data.option } : null,
     },
-    live,
-    notifications,
+    live, notifications,
     stories: STORIES.map((s) => ({ ...s, seen: seen.has(s.id) })),
-    myStory: me?.myStory?.text ? me.myStory : undefined,
+    myStory: me?.profile.myStory?.text ? me.profile.myStory : undefined,
+    myDraws: raw.draws,
+    rootActive: raw.rootActive,
   };
 }
-
 state = build();
 
 export const getState = () => state;
@@ -328,198 +170,149 @@ export const subscribe = (fn: () => void) => {
     listeners.delete(fn);
   };
 };
-/** Hook: devolve o estado atual e re-renderiza quando ele muda (em qualquer aparelho). */
 export function useAppState() {
   return useSyncExternalStore(subscribe, getState);
 }
 
-// ---------------------------------------------------------------- conexão: tempo real ou consulta periódica
+// ---------------------------------------------------------------- busca por grupos
 
-/** Grupos que a tela aberta usa, e se ela mostra o momento ao vivo. */
-let route = "/";
-const groupsFor = (p: string): Group[] =>
-  p === "/" ? ["feed", "agenda"]
-  : p === "/perfil" ? ["feed"]
-  : p === "/agenda" || p === "/sabado" ? ["agenda"]
-  : p.startsWith("/licao") ? ["answers"]
-  : p === "/oracao" ? ["prayers"]
-  : p === "/pg" ? ["pg"]
-  : p === "/notificacoes" ? ["notifications"]
-  : [];
-const showsLive = (p: string) => p === "/" || p === "/ao-vivo" || p === "/telao";
+type Group = "feed" | "agenda" | "prayers" | "pg" | "answers" | "notifications" | "live" | "root" | "me";
+const ALL: Group[] = ["feed", "agenda", "prayers", "pg", "answers", "notifications", "live", "root"];
 
-async function refreshGroups(groups: Group[]) {
-  const results = await Promise.allSettled(groups.map((g) => fetchGroup(g)));
-  if (results.some((r) => r.status === "fulfilled" && r.value)) emit();
-}
-
-/** Chamado pelo App a cada troca de tela: busca na hora o que a tela nova mostra. */
-export function setRoute(pathname: string) {
-  route = pathname;
-  if (me && ready) refreshGroups([...groupsFor(pathname), ...(showsLive(pathname) ? (["live"] as Group[]) : [])]);
-}
-
-let realtimeOk = false;
-let tick = 0;
-
-/** Tenta o tempo real do PocketBase. Se o servidor não aceitar, o app consulta periodicamente. */
-async function tryRealtime(): Promise<boolean> {
-  const topics: [string, Group][] = [
-    ["live_moments", "live"], ["live_responses", "live"], ["posts", "feed"], ["amens", "feed"], ["comments", "feed"],
-    ["post_votes", "feed"], ["events", "agenda"], ["event_going", "agenda"], ["prayers", "prayers"], ["prayer_praying", "prayers"],
-    ["pg_messages", "pg"], ["pg_poll_votes", "pg"], ["answers", "answers"], ["notifications", "notifications"],
-  ];
-  try {
-    await Promise.race([
-      Promise.all(topics.map(([c, g]) => pb.collection(c).subscribe("*", () => refreshGroups([g])))),
-      new Promise((_, reject) => setTimeout(() => reject(new Error("timeout")), 6000)),
-    ]);
-    return true;
-  } catch {
-    pb.realtime.unsubscribe().catch(() => undefined);
-    return false;
+async function fetchGroup(g: Group) {
+  switch (g) {
+    case "feed": {
+      const r = await call<{ posts: D[]; amens: D[]; comments: D[]; votes: D[]; saves: D[] }>("feed");
+      Object.assign(raw, r);
+      break;
+    }
+    case "agenda":
+      Object.assign(raw, await call("agenda"));
+      break;
+    case "prayers": {
+      const r = await call<{ prayers: D[]; praying: D[]; draws: PrayerDraw[] }>("prayers");
+      Object.assign(raw, r);
+      break;
+    }
+    case "pg": {
+      const r = await call<{ pgs: D[]; polls: D[]; votes: D[]; messages: D[] }>("pg", { pg: me?.profile.pg ?? "" });
+      raw.pgs = r.pgs;
+      raw.polls = r.polls;
+      raw.pollVotes = r.votes;
+      raw.messages = r.messages;
+      break;
+    }
+    case "answers":
+      raw.answers = await call("answers", { lesson: licao.number });
+      break;
+    case "notifications":
+      raw.notifications = await call("notifications");
+      break;
+    case "live":
+      raw.live = await call("live");
+      break;
+    case "root":
+      raw.rootActive = await call("rootActive");
+      break;
+    case "me":
+      me = await call("me");
+      break;
   }
 }
 
-/** Relógio da consulta periódica (a cada 2,5 s). */
-function startPolling(telao = false) {
-  setInterval(() => {
-    if (document.visibilityState === "hidden") return;
-    tick += 1;
-    if (telao) {
-      if (!realtimeOk) refreshGroups(["live"]);
-      return;
-    }
-    const groups: Group[] = [];
-    if (!realtimeOk) {
-      if (showsLive(route)) groups.push("live");
-      if (tick % 5 === 0) groups.push(...groupsFor(route)); // ~12 s
-      if (tick % 12 === 0) groups.push("notifications"); // 30 s
-    } else if (tick % 24 === 0) {
-      groups.push(...groupsFor(route), "live", "notifications"); // segurança, 60 s
-    }
-    if (groups.length) refreshGroups([...new Set(groups)]);
-    if (tick % 12 === 0) {
-      heartbeat();
-      refreshCounters();
-    }
-  }, 2500);
-}
+const TOPIC_GROUPS: Record<string, Group[]> = {
+  posts: ["feed"], amens: ["feed"], comments: ["feed"], post_votes: ["feed"], saves: ["feed"],
+  events: ["agenda"], event_going: ["agenda"],
+  prayers: ["prayers"], prayer_praying: ["prayers"],
+  pgs: ["pg"], pg_polls: ["pg"], pg_poll_votes: ["pg"], pg_messages: ["pg"],
+  answers: ["answers"], notifications: ["notifications"],
+  live_moments: ["live"], live_responses: ["live"], prayer_letters: ["live"], prayer_draws: ["live", "prayers"],
+  root_games: ["root"], root_players: ["root"], root_answers: ["root"],
+};
 
-const pbDate = (msAgo: number) => new Date(Date.now() - msAgo).toISOString().replace("T", " ");
+/** Quem quer saber de mudanças no Base Root (telão, celular no jogo). */
+const rootListeners = new Set<() => void>();
+export const onRootChange = (fn: () => void) => {
+  rootListeners.add(fn);
+  return () => {
+    rootListeners.delete(fn);
+  };
+};
+
+const pending = new Set<Group>();
+let timer: ReturnType<typeof setTimeout> | null = null;
+function refresh(groups: Group[], delay = 80) {
+  groups.forEach((g) => pending.add(g));
+  if (timer) return;
+  timer = setTimeout(async () => {
+    timer = null;
+    const gs = [...pending];
+    pending.clear();
+    if (gs.includes("root")) rootListeners.forEach((l) => l());
+    await Promise.allSettled(gs.map(fetchGroup));
+    emit();
+  }, delay);
+}
 
 async function refreshCounters() {
   if (!me) return;
   try {
-    const pgName = me.pg || raw.pgs?.[0]?.name || "";
-    const [online, prayed, members] = await Promise.all([
-      pb.collection("users").getList(1, 1, { filter: pb.filter("lastSeen >= {:t}", { t: pbDate(70_000) }) }),
-      pb.collection("prayer_praying").getList(1, 1, { filter: pb.filter("created >= {:t}", { t: pbDate(7 * 86400_000) }) }),
-      pb.collection("users").getList(1, 1, { filter: pb.filter("pg = {:p}", { p: pgName }) }),
-    ]);
-    onlineCount = online.totalItems;
-    prayersWeek = prayed.totalItems;
-    pgMembers = members.totalItems;
+    counters = await call("counters", { pg: me.profile.pg || raw.pgs[0]?.data.name || "" });
     emit();
   } catch {
-    /* sem rede: mantém os números */
+    /* mantém */
   }
-}
-
-async function heartbeat() {
-  if (!me || document.visibilityState === "hidden") return;
-  try {
-    me = await pb.collection("users").update(me.id, { lastSeen: new Date().toISOString() });
-  } catch {
-    /* ignora */
-  }
-}
-
-function readCreds(): Creds | null {
-  try {
-    return JSON.parse(localStorage.getItem(CRED_KEY) || "null");
-  } catch {
-    return null;
-  }
-}
-
-async function login(creds: Creds) {
-  me = (await pb.collection("users").authWithPassword(creds.email, creds.password)).record;
 }
 
 let started = false;
 async function startSession() {
-  if (started || !me) return;
+  if (started) return;
   started = true;
-  await Promise.all(ALL_GROUPS.map((g) => fetchGroup(g)));
+  await Promise.allSettled(ALL.map(fetchGroup));
   ready = true;
   emit();
-  heartbeat().then(refreshCounters);
-  realtimeOk = await tryRealtime();
-  startPolling();
+  onChanges((topics) => {
+    const gs = topics.includes("*") ? ALL : [...new Set(topics.flatMap((t) => TOPIC_GROUPS[t] ?? []))];
+    if (gs.length) refresh(gs);
+    if (topics.includes("prayer_praying")) refreshCounters();
+  });
+  const beat = () => document.visibilityState !== "hidden" && call("heartbeat").catch(() => undefined);
+  beat();
+  refreshCounters();
+  setInterval(beat, 30_000);
+  setInterval(refreshCounters, 30_000);
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "visible") {
-      heartbeat();
-      refreshGroups([...groupsFor(route), "live", "notifications"]);
+      beat();
+      refresh(ALL, 0);
     }
   });
 }
 
 /** Abre a sessão deste aparelho. Chamado uma vez ao abrir o app. */
 export async function init() {
-  const creds = readCreds();
-  if (!creds) {
+  if (!getIdentity()) {
     needsOnboarding = true;
     ready = true;
     emit();
     return;
   }
   try {
-    if (pb.authStore.isValid) {
-      try {
-        me = (await pb.collection("users").authRefresh()).record;
-      } catch {
-        await login(creds);
-      }
-    } else {
-      await login(creds);
-    }
+    me = await call("me");
     await startSession();
   } catch (e) {
-    const status = (e as { status?: number }).status;
-    if (status === 400 || status === 404) {
-      // A conta deste aparelho não existe mais no servidor: começa de novo.
-      localStorage.removeItem(CRED_KEY);
-      pb.authStore.clear();
+    if (e instanceof CallError && (e.status === 401 || e.status === 403)) {
+      forgetIdentity();
       needsOnboarding = true;
       ready = true;
-    } else {
-      error = "Não deu para falar com o servidor da Base. Confira a internet e tente de novo.";
-    }
+    } else error = "Não deu para falar com o servidor da Base. Confira a internet e tente de novo.";
     emit();
   }
 }
 
-/** Primeira vez neste aparelho: cria a conta com o nome e o PG. */
-export async function createAccount(name: string, pg: string) {
-  const creds: Creds = { email: `${uid()}${uid()}@aparelho.base21.app`, password: `${uid()}${uid()}${uid()}` };
-  const clean = name.trim();
-  await pb.collection("users").create({
-    email: creds.email,
-    password: creds.password,
-    passwordConfirm: creds.password,
-    emailVisibility: false,
-    name: clean,
-    username: clean.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, "").slice(0, 20),
-    pg,
-    avatarColor: AVATAR_COLORS[Math.floor(Math.random() * AVATAR_COLORS.length)],
-    bio: "Jovem da Base.",
-    studyDone: [],
-    storiesSeen: [],
-    readNotifs: [],
-  });
-  localStorage.setItem(CRED_KEY, JSON.stringify(creds));
-  await login(creds);
+/** Primeira vez neste aparelho: só o apelido e o PG. */
+export async function createAccount(nickname: string, pg: string) {
+  me = await call("register", { nickname, pg });
   needsOnboarding = false;
   error = undefined;
   ready = false;
@@ -527,92 +320,88 @@ export async function createAccount(name: string, pg: string) {
   await startSession();
 }
 
-/** Lista de PGs para a tela de boas-vindas (pública). */
 export async function listPGs(): Promise<string[]> {
-  const list = await pb.collection("pgs").getFullList({ sort: "sort" });
-  return list.map((p) => p.name);
+  try {
+    return await call<string[]>("pgNames");
+  } catch {
+    return ["PG Norte", "PG Sul", "PG Leste"];
+  }
 }
 
-// ---------------------------------------------------------------- utilidades de escrita
+/** Chamado a cada troca de tela: atualiza na hora o que a tela mostra. */
+export function setRoute(pathname: string) {
+  if (!started) return;
+  const g: Group[] =
+    pathname === "/" ? ["feed", "live", "notifications"]
+    : pathname === "/oracao" ? ["prayers"]
+    : pathname === "/pg" ? ["pg"]
+    : pathname.startsWith("/licao") ? ["answers"]
+    : pathname === "/agenda" || pathname === "/sabado" ? ["agenda"]
+    : pathname === "/notificacoes" ? ["notifications"]
+    : pathname === "/ao-vivo" ? ["live"]
+    : [];
+  if (g.length) refresh(g, 0);
+}
 
-function requireMe(): R {
+// ---------------------------------------------------------------- escrita
+
+function requireMe() {
   if (!me) throw new Error("Entre no app primeiro.");
   return me;
 }
 
-function friendly(e: unknown): never {
-  if (e instanceof Error && !("status" in e)) throw e;
-  const status = (e as { status?: number }).status;
-  if (status === 0) throw new Error("Sem internet. Tente de novo.");
-  throw new Error("Não deu para salvar. Tente de novo.");
-}
-
-async function patchMe(data: Record<string, unknown> | FormData) {
-  const u = requireMe();
-  try {
-    me = await pb.collection("users").update(u.id, data);
-  } catch (e) {
-    friendly(e);
-  }
-  emit();
-}
-
-/** Grava, recarrega os grupos afetados e atualiza a tela. */
 async function run(fn: () => Promise<unknown>, ...groups: Group[]) {
-  try {
-    await fn();
-    await Promise.all(groups.map((g) => fetchGroup(g)));
-  } catch (e) {
-    friendly(e);
-  }
+  await fn();
+  await Promise.allSettled(groups.map(fetchGroup));
   emit();
 }
 
-function notify(userId: string | undefined, who: string, text: string, icon: Notification["icon"], href: string) {
-  if (!userId || userId === me?.id) return;
-  pb.collection("notifications")
-    .create({ user: userId, who, text, icon, color: icon === "oracao" ? "#E6C99A" : "#F2EAD9", href })
-    .catch(() => undefined);
+async function patchMe(args: { nickname?: string; set?: Record<string, unknown>; inc?: Record<string, number> }) {
+  me = await call("patchMe", args);
+  emit();
 }
 
-const dataUrlToBlob = async (dataUrl: string) => (await fetch(dataUrl)).blob();
+function notify(device: string | undefined, text: string, icon: Notification["icon"], href: string) {
+  const u = requireMe();
+  if (!device || device === u.id) return;
+  call("create", { col: "notifications", ref: device, data: { who: u.nickname, text, icon, color: icon === "oracao" ? "#E6C99A" : "#F2EAD9", href } }).catch(() => undefined);
+}
 
 // ---------------------------------------------------------------- jovens no app
 
-/** Jovens com o app aberto agora (vistos no último minuto). */
 export function useOnlineCount() {
-  const [n, setN] = useState(onlineCount);
-  useEffect(() => subscribe(() => setN(onlineCount)), []);
+  const [n, setN] = useState(counters.online);
+  useEffect(() => subscribe(() => setN(counters.online)), []);
   return Math.max(n, 1);
 }
 
-// ---------------------------------------------------------------- modo coordenador (por aba)
+// ---------------------------------------------------------------- modo coordenador (por aba, com PIN)
 
-const COORD_KEY = "base21:coordenador";
 const coordListeners = new Set<() => void>();
-
-function readCoord() {
+let coord = !!getPin() && checkPin(getPin());
+/** `?coord=1` pede o PIN; `?coord=0` desliga. */
+export const coordRequestedByUrl = (() => {
   try {
-    const param = new URLSearchParams(location.search).get("coord");
-    if (param === "1") sessionStorage.setItem(COORD_KEY, "1");
-    if (param === "0") sessionStorage.removeItem(COORD_KEY);
-    return sessionStorage.getItem(COORD_KEY) === "1";
+    const p = new URLSearchParams(location.search).get("coord");
+    if (p === "0") setPin(null);
+    return p === "1" && !coord;
   } catch {
     return false;
   }
-}
-let coord = readCoord();
+})();
+if (!getPin()) coord = false;
 
 export const isCoordinator = () => coord;
-export function setCoordinator(on: boolean) {
+/** Liga com o PIN certo (devolve false se errado) ou desliga. */
+export function setCoordinator(on: boolean, pin?: string): boolean {
+  if (on) {
+    if (!pin || !checkPin(pin)) return false;
+    setPin(pin);
+  } else setPin(null);
   coord = on;
-  try {
-    if (on) sessionStorage.setItem(COORD_KEY, "1");
-    else sessionStorage.removeItem(COORD_KEY);
-  } catch {
-    /* ignora */
-  }
   coordListeners.forEach((l) => l());
+  if (started) refresh(["live"], 0);
+  return true;
 }
 export function useCoordinator() {
   return useSyncExternalStore(
@@ -631,21 +420,19 @@ export function useCoordinator() {
 export const getFeed = (s: AppState = state) => [...s.posts].sort((a, b) => b.createdAt - a.createdAt);
 
 export async function toggleAmem(postId: string) {
-  const u = requireMe();
-  const mine = raw.amens?.find((a) => a.post === postId && a.user === u.id);
+  const mine = raw.amens.find((a) => a.ref === postId && a.mine);
   await run(async () => {
-    if (mine) await pb.collection("amens").delete(mine.id);
+    if (mine) await call("remove", { col: "amens", id: mine.id });
     else {
-      await pb.collection("amens").create({ post: postId, user: u.id });
-      notify(raw.posts?.find((p) => p.id === postId)?.author, u.name, "disse amém no seu post", "amem", `/#post-${postId}`);
+      await call("create", { col: "amens", ref: postId });
+      notify(raw.posts.find((p) => p.id === postId)?.device, "disse amém no seu post", "amem", `/#post-${postId}`);
     }
   }, "feed");
 }
 
 export async function toggleSaved(postId: string) {
-  const u = requireMe();
-  const mine = raw.saves?.find((a) => a.post === postId);
-  await run(() => (mine ? pb.collection("saves").delete(mine.id) : pb.collection("saves").create({ post: postId, user: u.id })), "feed");
+  const mine = raw.saves.find((s) => s.ref === postId);
+  await run(() => (mine ? call("remove", { col: "saves", id: mine.id }) : call("create", { col: "saves", ref: postId })), "feed");
 }
 
 export async function addComment(postId: string, text: string) {
@@ -653,14 +440,13 @@ export async function addComment(postId: string, text: string) {
   if (!t) return;
   const u = requireMe();
   await run(async () => {
-    await pb.collection("comments").create({ post: postId, user: u.id, name: u.name, text: t });
-    notify(raw.posts?.find((p) => p.id === postId)?.author, u.name, `comentou no seu post: "${t.slice(0, 60)}"`, "amem", `/#post-${postId}`);
+    await call("create", { col: "comments", ref: postId, data: { name: u.nickname, text: t } });
+    notify(raw.posts.find((p) => p.id === postId)?.device, `comentou no seu post: "${t.slice(0, 60)}"`, "amem", `/#post-${postId}`);
   }, "feed");
 }
 
 export async function votePostPoll(postId: string, option: number) {
-  const u = requireMe();
-  await run(() => pb.collection("post_votes").create({ post: postId, user: u.id, option }), "feed");
+  await run(() => call("create", { col: "post_votes", ref: postId, data: { option } }), "feed");
 }
 
 export interface NewPost {
@@ -673,57 +459,48 @@ export interface NewPost {
 }
 
 export async function createPost(input: NewPost) {
-  const u = requireMe();
-  const fd = new FormData();
-  const fields: Record<string, string> = {
-    author: u.id,
-    authorName: u.name,
-    authorIni: initials(u.name),
-    avatarColor: u.avatarColor || "#C8F169",
-    pg: input.linkedTo || u.pg,
-    tag: input.tag,
-    caption: input.caption,
-    linkedTo: input.linkedTo,
-    audience: input.audience,
-    bg: input.image || input.tag === "Enquete" ? "" : "#1F3A2B",
-    overlay: !input.image && input.tag === "Versículo" ? input.caption : "",
-  };
-  Object.entries(fields).forEach(([k, v]) => fd.append(k, v));
-  if (input.tag === "Enquete" && input.pollOptions?.length) fd.append("poll", JSON.stringify({ options: input.pollOptions }));
-  if (input.image) fd.append("image", await dataUrlToBlob(input.image), "foto.jpg");
-  await run(() => pb.collection("posts").create(fd), "feed");
+  const u = buildUser();
+  const image = input.image ? await uploadImage(input.image) : undefined;
+  await run(
+    () =>
+      call("create", {
+        col: "posts",
+        data: {
+          authorName: u.name, authorIni: initials(u.name), avatarColor: u.avatarColor, pg: input.linkedTo || u.pg, tag: input.tag,
+          caption: input.caption, linkedTo: input.linkedTo, audience: input.audience, image,
+          bg: image || input.tag === "Enquete" ? "" : "#1F3A2B",
+          overlay: !image && input.tag === "Versículo" ? input.caption : "",
+          poll: input.tag === "Enquete" && input.pollOptions?.length ? { options: input.pollOptions } : undefined,
+        },
+      }),
+    "feed",
+  );
 }
 
 // ---------------------------------------------------------------- agenda e classe de sábado
 
 export async function toggleEventGoing(eventId: string) {
-  const u = requireMe();
-  const mine = raw.event_going?.find((g) => g.event === eventId && g.user === u.id);
-  await run(
-    () => (mine ? pb.collection("event_going").delete(mine.id) : pb.collection("event_going").create({ event: eventId, user: u.id })),
-    "agenda",
-  );
+  const mine = raw.going.find((g) => g.ref === eventId && g.mine);
+  await run(() => (mine ? call("remove", { col: "event_going", id: mine.id }) : call("create", { col: "event_going", ref: eventId })), "agenda");
 }
 
 export async function toggleClassGoing() {
-  const ev = raw.events?.find((e) => e.href === "/sabado");
+  const ev = raw.events.find((e) => e.data.href === "/sabado");
   if (ev) await toggleEventGoing(ev.id);
 }
 
-/** Contagem de quem vai à classe deste sábado. */
 export const classGoingCount = (s: AppState = state) => s.classGoingCount;
 
-/** Marca presença na classe. Conta no máximo uma vez por dia. */
 export async function checkinClass(): Promise<boolean> {
   const u = requireMe();
   const today = isoDate();
-  if (u.lastCheckin === today) return false;
-  await patchMe({ lastCheckin: today, "saturdays+": 1 });
+  if (u.profile.lastCheckin === today) return false;
+  await patchMe({ set: { lastCheckin: today }, inc: { saturdays: 1 } });
   return true;
 }
 
 export async function inviteFriend() {
-  await patchMe({ "invites+": 1 });
+  await patchMe({ inc: { invites: 1 } });
 }
 
 // ---------------------------------------------------------------- lição
@@ -731,43 +508,32 @@ export async function inviteFriend() {
 export async function setStudyDone(day: LessonDayKey, done: boolean) {
   const u = requireMe();
   const key = `${licao.number}:${day}`;
-  const list = arr(u.studyDone);
+  const list = arr(u.profile.studyDone);
   if (done === list.includes(key)) return;
-  if (done) await patchMe({ studyDone: [...list, key].slice(-60), "lessonDays+": 1, "studyStreak+": 1 });
-  else
-    await patchMe({
-      studyDone: list.filter((k) => k !== key),
-      lessonDays: Math.max(0, (u.lessonDays || 0) - 1),
-      studyStreak: Math.max(0, (u.studyStreak || 0) - 1),
-    });
+  if (done) await patchMe({ set: { studyDone: [...list, key].slice(-60) }, inc: { lessonDays: 1, studyStreak: 1 } });
+  else await patchMe({ set: { studyDone: list.filter((k) => k !== key) }, inc: { lessonDays: -1, studyStreak: -1 } });
 }
 
 export async function saveAnswer(day: LessonDayKey, text: string, shared: boolean) {
-  const u = requireMe();
-  const mine = raw.answers?.find((a) => a.day === day && a.user === u.id);
+  const u = buildUser();
+  const mine = raw.answers.find((a) => a.data.day === day && a.mine);
   const t = text.trim();
   await run(async () => {
     if (!t) {
-      if (mine) await pb.collection("answers").delete(mine.id);
+      if (mine) await call("remove", { col: "answers", id: mine.id });
       return;
     }
-    const data = { lesson: licao.number, day, user: u.id, name: u.name, ini: initials(u.name), color: u.avatarColor, text: t, shared };
-    if (mine) await pb.collection("answers").update(mine.id, data);
-    else await pb.collection("answers").create(data);
+    const data = { day, name: u.name, ini: initials(u.name), color: u.avatarColor, text: t, shared };
+    if (mine) await call("update", { col: "answers", id: mine.id, data });
+    else await call("create", { col: "answers", ref: `${licao.number}:${day}`, data });
   }, "answers");
 }
 
-export async function setVerseMemorized() {
-  await patchMe({ verseMemorized: true });
-}
-
-export async function postStory(text: string) {
-  await patchMe({ myStory: { text, createdAt: Date.now() } });
-}
-
+export const setVerseMemorized = () => patchMe({ set: { verseMemorized: true } });
+export const postStory = (text: string) => patchMe({ set: { myStory: { text, createdAt: Date.now() } } });
 export async function markStorySeen(id: string) {
-  const list = arr(requireMe().storiesSeen);
-  if (!list.includes(id)) await patchMe({ storiesSeen: [...list, id] });
+  const list = arr(requireMe().profile.storiesSeen);
+  if (!list.includes(id)) await patchMe({ set: { storiesSeen: [...list, id] } });
 }
 
 // ---------------------------------------------------------------- oração
@@ -777,93 +543,89 @@ export const prayersThisWeek = (s: AppState = state) => s.prayersWeek;
 export async function addPrayer(text: string, anonymous: boolean) {
   const t = text.trim();
   if (!t) return;
-  const u = requireMe();
+  const u = buildUser();
   await run(
     () =>
-      pb.collection("prayers").create({
-        user: anonymous ? "" : u.id,
-        name: anonymous ? "Anônimo" : u.name,
-        ini: anonymous ? "?" : initials(u.name),
-        color: anonymous ? "#BFC9BC" : u.avatarColor,
-        pg: anonymous ? "" : u.pg,
-        text: t,
-        answered: false,
+      call("create", {
+        col: "prayers",
+        data: {
+          anonymous, name: anonymous ? "Anônimo" : u.name, ini: anonymous ? "?" : initials(u.name), color: anonymous ? "#BFC9BC" : u.avatarColor,
+          pg: anonymous ? "" : u.pg, text: t, answered: false,
+        },
       }),
     "prayers",
   );
 }
 
 export async function togglePraying(id: string) {
-  const u = requireMe();
-  const mine = raw.prayer_praying?.find((p) => p.prayer === id && p.user === u.id);
+  const mine = raw.praying.find((p) => p.ref === id && p.mine);
   await run(async () => {
     if (mine) {
-      await pb.collection("prayer_praying").delete(mine.id);
-      me = await pb.collection("users").update(u.id, { prayers: Math.max(0, (u.prayers || 0) - 1) });
+      await call("remove", { col: "prayer_praying", id: mine.id });
+      await patchMe({ inc: { prayers: -1 } });
     } else {
-      await pb.collection("prayer_praying").create({ prayer: id, user: u.id });
-      me = await pb.collection("users").update(u.id, { "prayers+": 1 });
-      notify(raw.prayers?.find((x) => x.id === id)?.user, u.name, "está orando pelo seu pedido", "oracao", "/oracao");
+      await call("create", { col: "prayer_praying", ref: id });
+      await patchMe({ inc: { prayers: 1 } });
+      notify(raw.prayers.find((p) => p.id === id)?.device, "está orando pelo seu pedido", "oracao", "/oracao");
     }
   }, "prayers");
   refreshCounters();
 }
 
 export async function toggleAnswered(id: string) {
-  const p = raw.prayers?.find((x) => x.id === id);
-  if (p) await run(() => pb.collection("prayers").update(id, { answered: !p.answered }), "prayers");
+  const p = raw.prayers.find((x) => x.id === id);
+  if (p) await run(() => call("update", { col: "prayers", id, data: { answered: !p.data.answered } }), "prayers");
 }
 
 // ---------------------------------------------------------------- chat do PG
 
 export async function sendPGMessage(text: string) {
   const t = text.trim();
-  const u = requireMe();
-  const pgId = state.pg.id;
-  if (!t || !pgId) return;
-  await run(() => pb.collection("pg_messages").create({ pg: pgId, user: u.id, name: u.name, color: u.avatarColor || "#9FD4B0", text: t }), "pg");
+  const u = buildUser();
+  if (!t || !state.pg.id) return;
+  await run(() => call("create", { col: "pg_messages", ref: state.pg.id, data: { name: u.name, color: u.avatarColor, text: t } }), "pg");
 }
 
 export async function votePGPoll(option: number) {
-  const u = requireMe();
   const poll = state.pg.poll;
   if (!poll) return;
-  const mine = raw.pg_poll_votes?.find((v) => v.poll === poll.id && v.user === u.id);
+  const mine = raw.pollVotes.find((v) => v.ref === poll.id && v.mine);
   await run(async () => {
-    if (!mine) await pb.collection("pg_poll_votes").create({ poll: poll.id, user: u.id, option });
-    else if (mine.option === option) await pb.collection("pg_poll_votes").delete(mine.id);
-    else await pb.collection("pg_poll_votes").update(mine.id, { option });
+    if (!mine) await call("create", { col: "pg_poll_votes", ref: poll.id, data: { option } });
+    else if (mine.data.option === option) await call("remove", { col: "pg_poll_votes", id: mine.id });
+    else await call("update", { col: "pg_poll_votes", id: mine.id, data: { option } });
   }, "pg");
 }
 
 // ---------------------------------------------------------------- perfil
 
 export async function updateProfile(
-  patch: Partial<Pick<User, "name" | "username" | "pg" | "bio" | "avatarImage" | "coverImage" | "avatarColor">>,
+  patch: Partial<Pick<User, "name" | "pg" | "bio" | "avatarImage" | "coverImage" | "avatarColor">>,
 ) {
-  const fd = new FormData();
-  for (const k of ["name", "username", "pg", "bio", "avatarColor"] as const) if (patch[k] !== undefined) fd.append(k, patch[k]!);
   const cur = buildUser();
-  for (const [k, field] of [["avatarImage", "avatar"], ["coverImage", "cover"]] as const) {
+  const set: Record<string, unknown> = {};
+  if (patch.pg !== undefined) set.pg = patch.pg;
+  if (patch.bio !== undefined) set.bio = patch.bio;
+  if (patch.avatarColor !== undefined) set.avatarColor = patch.avatarColor;
+  for (const [k, field] of [["avatarImage", "avatarUrl"], ["coverImage", "coverUrl"]] as const) {
     const v = patch[k];
     if (v === cur[k]) continue;
-    if (v?.startsWith("data:")) fd.append(field, await dataUrlToBlob(v), `${field}.jpg`);
-    else if (!v) fd.append(field, "");
+    set[field] = v?.startsWith("data:") ? await uploadImage(v) : v ?? null;
   }
-  await patchMe(fd);
+  await patchMe({ nickname: patch.name, set });
+  refresh(["pg"], 0);
   refreshCounters();
 }
 
 // ---------------------------------------------------------------- notificações
 
 export async function markNotificationRead(id: string) {
-  const list = arr(requireMe().readNotifs);
-  if (!list.includes(id)) await patchMe({ readNotifs: [...list, id].slice(-200) });
+  const list = arr(requireMe().profile.readNotifs);
+  if (!list.includes(id)) await patchMe({ set: { readNotifs: [...list, id].slice(-200) } });
 }
-
 export async function markAllNotificationsRead() {
-  const list = arr(requireMe().readNotifs);
-  await patchMe({ readNotifs: [...new Set([...list, ...state.notifications.map((n) => n.id)])].slice(-200) });
+  const list = arr(requireMe().profile.readNotifs);
+  await patchMe({ set: { readNotifs: [...new Set([...list, ...state.notifications.map((n) => n.id)])].slice(-200) } });
 }
 
 // ---------------------------------------------------------------- ao vivo
@@ -882,54 +644,33 @@ const KIND_LABEL: Record<LiveKind, string> = {
   quiz: "Quiz da lição",
   pergunta: "Pergunta aberta",
   aviso: "Aviso",
+  oracao: "Envelope de oração",
 };
 export const liveKindLabel = (k: LiveKind) => KIND_LABEL[k];
 
 export async function launchMoment(draft: MomentDraft) {
-  const u = requireMe();
-  const question = draft.question.trim() || "[PERGUNTA]";
-  const hasOpts = draft.kind === "enquete" || draft.kind === "quiz";
-  await run(async () => {
-    const current = raw.live_moments?.[0];
-    if (current?.status === "live") {
-      await pb.collection("live_moments").update(current.id, { status: "ended", endedAt: new Date().toISOString() });
-    }
-    await pb.collection("live_moments").create({
-      kind: draft.kind,
-      question,
-      options: hasOpts ? draft.options.map((o) => o.trim()).filter(Boolean) : [],
-      correctIndex: draft.kind === "quiz" ? draft.correctIndex ?? 0 : 0,
-      status: "live",
-      pinTop: draft.pinTop,
-      showResults: draft.showResults,
-      launchedBy: u.id,
-    });
-    await pb.collection("notifications").create({
-      who: "Ao vivo na Base", text: `${KIND_LABEL[draft.kind]}: ${question}`, icon: "aovivo", color: "#D64545", href: "/",
-    });
-  }, "live", "notifications");
+  await run(() => call("liveLaunch", { ...draft }), "live", "notifications");
 }
-
 export async function endMoment() {
-  const m = raw.live_moments?.[0];
-  if (m) await run(() => pb.collection("live_moments").update(m.id, { status: "ended", endedAt: new Date().toISOString() }), "live");
+  const m = state.live;
+  if (m) await run(() => call("liveEnd", { id: m.id }), "live");
 }
+export const liveHistory = () => call<{ id: string; created: number; data: any }[]>("liveHistory");
+export const reopenMoment = (id: string) => run(() => call("liveReopen", { id }), "live");
 
 export const myResponse = (m: LiveMoment | null) => m?.responses.find((r) => r.userId === state.user.id);
 
 export async function respondMoment(r: Omit<LiveResponse, "userId">) {
-  const u = requireMe();
   const m = state.live;
   if (!m || m.status !== "live" || myResponse(m)) return;
   const word = r.word?.trim().split(/\s+/)[0]?.slice(0, 24);
   if (r.word !== undefined && !word) return;
   await run(async () => {
-    await pb.collection("live_responses").create({ moment: m.id, user: u.id, option: r.option ?? 0, word: word ?? "", ack: !!r.ack });
-    if (m.kind === "quiz" && r.option === m.correctIndex) me = await pb.collection("users").update(u.id, { "points+": 10 });
+    await call("create", { col: "live_responses", ref: m.id, data: { option: r.option, word, ack: r.ack } });
+    me = await call("me");
   }, "live");
 }
 
-/** Resultado do momento: votos por opção e nuvem de palavras. */
 export function momentResults(m: LiveMoment) {
   const counts = m.options.map((_, i) => m.responses.filter((r) => r.option === i).length);
   const total = counts.reduce((a, b) => a + b, 0);
@@ -945,20 +686,39 @@ export function momentResults(m: LiveMoment) {
   return { counts, pct, total, interacted: m.responses.length, words: [...words.values()].sort((a, b) => b.n - a.n) };
 }
 
+// ---------------------------------------------------------------- envelope de oração
+
+export const sendLetter = (momentId: string, text: string, revealName: boolean) =>
+  run(() => call("letterSend", { momentId, text, revealName }), "live");
+export const hideLetter = (id: string, hidden: boolean) => run(() => call("letterHide", { id, hidden }), "live");
+export const prayerPhase = (momentId: string, phase: "sorteio" | "revelacao") => run(() => call("prayerPhase", { momentId, phase }), "live");
+export const scratchDraw = (drawId: string) => run(() => call("scratch", { drawId }), "live", "prayers");
+
+// ---------------------------------------------------------------- base root
+
+export { call as rootCall };
+
 // ---------------------------------------------------------------- telão (sem conta)
 
-/** O telão só lê o momento ao vivo, que é público. Não precisa de conta. */
+/** Telões só leem; não precisam de apelido. */
 export async function startTelao() {
-  route = "/telao";
-  try {
-    await fetchGroup("live");
-  } catch {
-    /* tenta de novo no relógio */
-  }
   ready = true;
   emit();
-  realtimeOk = await tryRealtime();
-  startPolling(true);
+  try {
+    raw.live = await call("live");
+    emit();
+  } catch {
+    /* tenta de novo */
+  }
+  onChanges((topics) => {
+    if (topics.some((t) => ["live_moments", "live_responses", "*"].includes(t))) {
+      call("live").then((l) => {
+        raw.live = l as typeof raw.live;
+        emit();
+      }).catch(() => undefined);
+    }
+    if (topics.some((t) => t.startsWith("root_") || t === "*")) rootListeners.forEach((l) => l());
+  });
 }
 
-export { licao };
+export { licao, MODE as dataMode };
