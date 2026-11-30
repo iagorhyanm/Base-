@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { LiveMoment } from "../types";
 import { liveKindLabel, momentResults, myResponse, respondMoment } from "../data/store";
 import { attempt } from "./Toast";
@@ -7,6 +7,18 @@ import { PrayerMoment } from "./envelope/PrayerMoment";
 /** Card "AO VIVO NA BASE" no feed do jovem. */
 export function LiveCard({ moment }: { moment: LiveMoment }) {
   const mine = myResponse(moment);
+
+  // Vibra curto quando um momento novo aparece (uma vez por momento).
+  useEffect(() => {
+    const key = `base21:vibrou:${moment.id}`;
+    try {
+      if (sessionStorage.getItem(key)) return;
+      sessionStorage.setItem(key, "1");
+      navigator.vibrate?.(80);
+    } catch {
+      /* sem suporte */
+    }
+  }, [moment.id]);
   const [word, setWord] = useState("");
   const r = momentResults(moment);
   const hasOpts = moment.kind === "enquete" || moment.kind === "quiz";

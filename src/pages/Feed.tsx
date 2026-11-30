@@ -26,7 +26,7 @@ export default function Feed() {
 
   const liveCard = live && (
     <div className="px" style={{ marginBottom: 16 }}>
-      <LiveCard moment={live} />
+      <LiveCard key={live.id} moment={live} />
     </div>
   );
 
