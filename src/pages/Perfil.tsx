@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { Camera, ChevronRight, HandHeart, Pencil, Radio } from "lucide-react";
+import { Camera, ChevronRight, HandHeart, Pencil, Radio, Trophy } from "lucide-react";
 import { setCoordinator, updateProfile, useAppState, useCoordinator } from "../data/store";
 import { AVATAR_COLORS } from "../data/seed";
 import { Avatar } from "../components/Avatar";
@@ -133,6 +133,12 @@ export default function Perfil() {
           {coord && (
             <Link to="/ao-vivo" className="list-row" style={{ color: "var(--text)", textDecoration: "none", borderTop: "1px solid var(--line)" }}>
               <span className="row"><Radio size={18} color="var(--live)" aria-hidden="true" /> Painel Ao Vivo</span>
+              <ChevronRight size={18} aria-hidden="true" />
+            </Link>
+          )}
+          {coord && (
+            <Link to="/root" className="list-row" style={{ color: "var(--text)", textDecoration: "none", borderTop: "1px solid var(--line)" }}>
+              <span className="row"><Trophy size={18} color="#B49CF0" aria-hidden="true" /> Base Root (quizzes no telão)</span>
               <ChevronRight size={18} aria-hidden="true" />
             </Link>
           )}

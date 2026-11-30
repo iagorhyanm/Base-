@@ -462,7 +462,20 @@ export function createCore(store, opts = {}) {
       const d = needDevice(ctx);
       needCoord(ctx);
       const quiz = (await store.getDoc(quizId)) ?? fail(404, "Quiz não encontrado.");
-      const questions = (quiz.data.questions ?? []).filter((q) => q.text?.trim() && (q.options ?? []).filter(Boolean).length >= 2 && (q.correct ?? []).length);
+      // Tira opções vazias e reajusta os índices das respostas certas.
+      const questions = (quiz.data.questions ?? [])
+        .map((q) => {
+          const keep = (q.options ?? []).map((o, i) => ({ o: String(o ?? "").trim(), i })).filter((x) => x.o).slice(0, 4);
+          return {
+            ...q,
+            text: String(q.text ?? "").trim(),
+            options: keep.map((x) => x.o),
+            correct: keep.map((x, j) => ((q.correct ?? []).includes(x.i) ? j : -1)).filter((j) => j >= 0),
+            timeLimit: [10, 20, 30, 60].includes(q.timeLimit) ? q.timeLimit : 20,
+            pointsMode: ["normal", "dobro", "sem"].includes(q.pointsMode) ? q.pointsMode : "normal",
+          };
+        })
+        .filter((q) => q.text && q.options.length >= 2 && q.correct.length);
       if (!questions.length) fail(400, "O quiz precisa de pelo menos uma pergunta completa (texto, opções e resposta certa).");
       // Encerra jogos antigos que ficaram abertos.
       for (const g of await store.findDocs("root_games", { limit: 20, order: "desc" })) {

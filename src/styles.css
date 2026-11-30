@@ -297,6 +297,39 @@ a.card.outline:hover { background: var(--surface); }
 .telao .opt .lbl, .telao .opt .pct { font-size: clamp(20px, 2.6vw, 40px); }
 .telao .word { font-size: clamp(20px, 3vw, 48px); padding: 0.3em 0.7em; border-radius: 0.8em; }
 
+/* ---------- base root */
+:root { --ans-a: #c8f169; --ans-b: #f08a5d; --ans-c: #6cc4e8; --ans-d: #b49cf0; --root-orange: #f08a5d; }
+.root-wide { min-height: 100dvh; background: var(--bg); }
+.root-letter {
+  flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; background: var(--bg);
+  font-family: var(--font-title); font-weight: 900; border-radius: 12px;
+}
+.stage-wrap { position: fixed; inset: 0; background: #08110c; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.stage { width: 1280px; height: 720px; flex-shrink: 0; background: var(--bg); color: var(--text); position: relative; overflow: hidden; transform-origin: center; }
+.pop { animation: pop 0.45s cubic-bezier(0.3, 1.6, 0.5, 1) both; }
+@keyframes pop { from { transform: scale(0); } to { transform: none; } }
+.grow-bar { transform-origin: bottom; animation: grow 0.9s cubic-bezier(0.2, 0.9, 0.3, 1.1) both; }
+@keyframes grow { from { transform: scaleY(0); } to { transform: none; } }
+.slide-in { animation: slide 0.6s cubic-bezier(0.2, 0.9, 0.3, 1.1) both; }
+@keyframes slide { from { transform: translateX(-80px); opacity: 0; } to { transform: none; opacity: 1; } }
+.rise { transform-origin: bottom; animation: rise 0.9s cubic-bezier(0.2, 0.9, 0.3, 1.15) both; }
+@keyframes rise { from { transform: scaleY(0); } to { transform: none; } }
+.drop-in { animation: drop 0.6s cubic-bezier(0.3, 1.5, 0.5, 1) both; }
+@keyframes drop { from { transform: translateY(-40px) scale(0.6); opacity: 0; } to { transform: none; opacity: 1; } }
+.confetti { position: absolute; top: -20px; width: 10px; height: 16px; border-radius: 2px; animation: fall 3.2s linear infinite; }
+@keyframes fall { to { transform: translateY(760px) rotate(540deg); } }
+.boom { animation: boom 0.6s cubic-bezier(0.3, 1.6, 0.5, 1) both; }
+.boom-late { animation: boom 0.5s cubic-bezier(0.3, 1.6, 0.5, 1) 0.35s both; }
+@keyframes boom { from { transform: scale(0.3) rotate(-10deg); opacity: 0; } to { transform: none; opacity: 1; } }
+.medal { animation: medal 1s cubic-bezier(0.3, 1.4, 0.5, 1) both; }
+@keyframes medal { from { transform: rotateY(540deg) scale(0.4); opacity: 0; } to { transform: none; opacity: 1; } }
+.sheet-up { animation: up 0.55s cubic-bezier(0.2, 0.9, 0.3, 1.1) both; }
+@keyframes up { from { transform: translateY(100%); } to { transform: none; } }
+.tile { transition: transform 0.15s, opacity 0.3s; }
+.tile:active { transform: scale(0.96); }
+.tile:disabled { opacity: 0.35; }
+
 @media (prefers-reduced-motion: reduce) {
   * { animation: none !important; transition: none !important; }
+  .confetti, .sparks { display: none !important; }
 }
