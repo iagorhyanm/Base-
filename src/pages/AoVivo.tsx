@@ -12,12 +12,14 @@ import { LiveResults } from "../components/LiveResults";
 import { Switch } from "../components/Switch";
 import { PinDialog } from "../components/PinDialog";
 import { attempt } from "../components/Toast";
+import { PrayerPanel, SavedEnvelopes } from "../components/envelope/PrayerPanel";
 
 const KINDS: { kind: LiveKind; hint: string }[] = [
   { kind: "enquete", hint: "Votação rápida" },
   { kind: "quiz", hint: "Tem resposta certa" },
   { kind: "pergunta", hint: "Respostas no telão" },
   { kind: "aviso", hint: "Recado pra todos" },
+  { kind: "oracao", hint: "Coleta, sorteio e raspadinha" },
 ];
 
 const draftFor = (kind: LiveKind, pinTop = true, showResults = true): MomentDraft => ({
@@ -86,10 +88,16 @@ function Painel() {
           <section className="card stack" style={{ gap: 10 }} aria-live="polite">
             <div className="kicker">{liveKindLabel(live.kind)} · no ar</div>
             <div style={{ fontWeight: 800, fontSize: 16, lineHeight: 1.3 }}>{live.question}</div>
-            <LiveResults moment={live} />
-            <div className="small muted">
-              {Math.min(r.interacted, online)} de {online} já interagiram · resultado atualiza na hora
-            </div>
+            {live.kind === "oracao" ? (
+              <PrayerPanel moment={live} online={online} />
+            ) : (
+              <>
+                <LiveResults moment={live} />
+                <div className="small muted">
+                  {Math.min(r.interacted, online)} de {online} já interagiram · resultado atualiza na hora
+                </div>
+              </>
+            )}
             <Link to="/telao" target="_blank" className="pill outline sm" style={{ alignSelf: "flex-start" }}>
               <MonitorPlay size={16} aria-hidden="true" /> Abrir telão
             </Link>
@@ -157,10 +165,11 @@ function Painel() {
               <section className="card outline stack" style={{ gap: 10 }}>
                 <div className="small muted" style={{ fontWeight: 700, textTransform: "uppercase" }}>Último momento · encerrado</div>
                 <div style={{ fontWeight: 700, fontSize: 14 }}>{last.question}</div>
-                <LiveResults moment={last} />
-                <div className="small muted">{r.interacted} interagiram</div>
+                {last.kind === "oracao" ? <PrayerPanel moment={last} online={online} /> : <LiveResults moment={last} />}
+                {last.kind !== "oracao" && <div className="small muted">{r.interacted} interagiram</div>}
               </section>
             )}
+            <SavedEnvelopes />
           </>
         )}
 

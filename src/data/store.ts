@@ -693,6 +693,11 @@ export const sendLetter = (momentId: string, text: string, revealName: boolean) 
 export const hideLetter = (id: string, hidden: boolean) => run(() => call("letterHide", { id, hidden }), "live");
 export const prayerPhase = (momentId: string, phase: "sorteio" | "revelacao") => run(() => call("prayerPhase", { momentId, phase }), "live");
 export const scratchDraw = (drawId: string) => run(() => call("scratch", { drawId }), "live", "prayers");
+/** Recado direto para alguém (vira notificação dele): "Mandar mensagem" e "Orar juntos". */
+export async function sendNote(device: string, text: string) {
+  const u = requireMe();
+  await call("create", { col: "notifications", ref: device, data: { who: u.nickname, text, icon: "oracao", color: "#E6C99A", href: "/oracao" } });
+}
 
 // ---------------------------------------------------------------- base root
 

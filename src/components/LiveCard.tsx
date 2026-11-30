@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { LiveMoment } from "../types";
 import { liveKindLabel, momentResults, myResponse, respondMoment } from "../data/store";
 import { attempt } from "./Toast";
+import { PrayerMoment } from "./envelope/PrayerMoment";
 
 /** Card "AO VIVO NA BASE" no feed do jovem. */
 export function LiveCard({ moment }: { moment: LiveMoment }) {
@@ -27,6 +28,7 @@ export function LiveCard({ moment }: { moment: LiveMoment }) {
         <span style={{ marginLeft: "auto", fontSize: 11, fontWeight: 700, color: "var(--mid)" }}>{liveKindLabel(moment.kind)}</span>
       </div>
       <div className="live-q">{moment.question}</div>
+      {moment.kind === "oracao" && <PrayerMoment key={`${moment.id}:${moment.phase}`} moment={moment} />}
 
       {hasOpts && (
         <>

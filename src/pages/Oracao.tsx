@@ -2,6 +2,7 @@ import { useState } from "react";
 import { HandHeart } from "lucide-react";
 import { addPrayer, prayersThisWeek, toggleAnswered, togglePraying, useAppState } from "../data/store";
 import { BackButton } from "../components/BackButton";
+import { RevealCard } from "../components/envelope/RevealCard";
 import { Avatar } from "../components/Avatar";
 import { Modal } from "../components/Modal";
 import { attempt } from "../components/Toast";
@@ -27,6 +28,26 @@ export default function Oracao() {
         </div>
         <button type="button" className="pill dark" onClick={() => setOpen(true)}>Pedir oração</button>
       </div>
+
+      {s.myDraws.length > 0 && (
+        <section className="px stack" style={{ gap: 10, marginBottom: 18 }} aria-labelledby="meus-pedidos">
+          <h2 id="meus-pedidos" className="h2">Meus pedidos de oração</h2>
+          <p className="small muted" style={{ margin: 0 }}>Os pedidos que você recebeu no Envelope de oração. Ore por eles todo dia.</p>
+          {s.myDraws.map((d) =>
+            d.phase === "revelacao" ? (
+              <RevealCard key={d.id} draw={d} animate={false} />
+            ) : (
+              <article key={d.id} className="paper-lines" style={{ borderRadius: 16, padding: "14px 16px", color: "#412402" }}>
+                <div style={{ fontSize: 11, fontWeight: 800, letterSpacing: 0.5, textTransform: "uppercase", color: "#854F0B" }}>
+                  Recebido em {new Date(d.receivedAt).toLocaleDateString("pt-BR", { day: "2-digit", month: "short" })}
+                </div>
+                <p style={{ margin: "6px 0", fontSize: 15, lineHeight: 1.45 }}>“{d.text}”</p>
+                <div style={{ fontSize: 12, fontWeight: 700, color: "#3B6D11" }}>Quem escreveu? Você descobre no próximo sábado.</div>
+              </article>
+            ),
+          )}
+        </section>
+      )}
 
       <div className="px stack" style={{ gap: 10 }}>
         {s.prayers.length === 0 && (
