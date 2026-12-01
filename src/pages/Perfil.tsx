@@ -42,7 +42,7 @@ export default function Perfil() {
       </div>
 
       <div className="px">
-        <div style={{ marginTop: -48, width: 96, height: 96, borderRadius: 48, border: "5px solid var(--bg)", overflow: "hidden" }}>
+        <div style={{ position: "relative", zIndex: 1, marginTop: -48, width: 96, height: 96, borderRadius: 48, border: "5px solid var(--bg)", overflow: "hidden", background: "var(--bg)" }}>
           <Avatar ini={initials(u.name)} color={u.avatarColor} image={u.avatarImage} size={86} fontSize={30} />
         </div>
         <h1 className="title-l" style={{ marginTop: 10 }}>{u.name}</h1>
