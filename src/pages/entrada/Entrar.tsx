@@ -11,7 +11,7 @@ export default function Entrar() {
   if (mode === "cadastro") return <Cadastro onBack={() => setMode("inicio")} onLogin={() => setMode("login")} />;
   if (mode === "login") return <Login onBack={() => setMode("inicio")} onSignup={() => setMode("cadastro")} />;
   return (
-    <main className="px" style={{ minHeight: "100dvh", display: "flex", flexDirection: "column", gap: 28, paddingTop: 48, paddingBottom: 36 }}>
+    <main className="px" style={{ minHeight: "var(--tela)", display: "flex", flexDirection: "column", gap: 28, paddingTop: 48, paddingBottom: 36 }}>
       <div style={{ flex: 1, display: "flex", flexDirection: "column", justifyContent: "center", gap: 16 }}>
         <div className="row" style={{ gap: 8, alignItems: "baseline" }}>
           <span style={{ fontFamily: "var(--font-title)", fontWeight: 900, fontSize: 72, letterSpacing: -3, lineHeight: 0.9 }}>BASE</span>
@@ -56,7 +56,7 @@ function Cadastro({ onBack, onLogin }: { onBack: () => void; onLogin: () => void
   const set = (k: keyof SignupData) => (v: string) => setF({ ...f, [k]: v });
 
   return (
-    <main className="px" style={{ minHeight: "100dvh", paddingTop: 20, paddingBottom: 36 }}>
+    <main className="px" style={{ minHeight: "var(--tela)", paddingTop: 20, paddingBottom: 36 }}>
       <BackButtonPlain onClick={onBack} />
       <h1 className="title-l" style={{ margin: "16px 0 4px", fontSize: 30 }}>Criar conta</h1>
       <p className="muted" style={{ margin: "0 0 20px" }}>Leva um minutinho.</p>
@@ -128,7 +128,7 @@ function Login({ onBack, onSignup }: { onBack: () => void; onSignup: () => void 
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
   return (
-    <main className="px" style={{ minHeight: "100dvh", paddingTop: 20, paddingBottom: 36 }}>
+    <main className="px" style={{ minHeight: "var(--tela)", paddingTop: 20, paddingBottom: 36 }}>
       <BackButtonPlain onClick={onBack} />
       <h1 className="title-l" style={{ margin: "16px 0 20px", fontSize: 30 }}>Entrar</h1>
       <form

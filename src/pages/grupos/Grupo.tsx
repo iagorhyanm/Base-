@@ -36,7 +36,7 @@ export default function Grupo() {
   if (!g) return <main className="page px"><p className="muted" style={{ paddingTop: 40 }}>Carregando...</p></main>;
 
   return (
-    <main style={{ display: "flex", flexDirection: "column", height: "100dvh" }}>
+    <main style={{ display: "flex", flexDirection: "column", height: "var(--tela)" }}>
       <header className="topbar bordered">
         <BackButton fallback="/grupos" />
         <span aria-hidden="true" style={{ width: 44, height: 44, borderRadius: 14, background: "var(--green)", color: "var(--on-lime)", display: "flex", alignItems: "center", justifyContent: "center", fontFamily: "var(--font-title)", fontWeight: 900, fontSize: 16, flexShrink: 0 }}>

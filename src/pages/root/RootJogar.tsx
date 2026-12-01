@@ -32,13 +32,13 @@ export default function RootJogar() {
 
   if (error && !game) {
     return (
-      <main className="px stack" style={{ minHeight: "100dvh", justifyContent: "center" }}>
+      <main className="px stack" style={{ minHeight: "var(--tela)", justifyContent: "center" }}>
         <p>{error}</p>
         <Link to="/" className="cta" style={{ display: "flex", alignItems: "center", justifyContent: "center", textDecoration: "none" }}>Voltar pro feed</Link>
       </main>
     );
   }
-  if (!game) return <main className="px" style={{ minHeight: "100dvh", display: "flex", alignItems: "center", justifyContent: "center" }}><RootLogo /></main>;
+  if (!game) return <main className="px" style={{ minHeight: "var(--tela)", display: "flex", alignItems: "center", justifyContent: "center" }}><RootLogo /></main>;
 
   const me = game.me;
   const q = game.question;
@@ -55,7 +55,7 @@ export default function RootJogar() {
   // Quem não entrou (só assistindo)
   if (!me && game.status !== "podium" && game.status !== "ended") {
     return (
-      <main className="px stack" style={{ minHeight: "100dvh", paddingTop: 20, paddingBottom: 24 }}>
+      <main className="px stack" style={{ minHeight: "var(--tela)", paddingTop: 20, paddingBottom: 24 }}>
         {header}
         <div className="grow stack" style={{ justifyContent: "center", alignItems: "center", textAlign: "center" }}>
           <span style={{ ...big, fontSize: 26 }}>VOCÊ ESTÁ ASSISTINDO</span>
@@ -71,7 +71,7 @@ export default function RootJogar() {
 
   if (game.status === "lobby") {
     return (
-      <main className="px stack" style={{ minHeight: "100dvh", paddingTop: 20, paddingBottom: 24 }}>
+      <main className="px stack" style={{ minHeight: "var(--tela)", paddingTop: 20, paddingBottom: 24 }}>
         {header}
         <div className="grow stack" style={{ justifyContent: "center", alignItems: "center", textAlign: "center" }}>
           <span className="boom" style={{ width: 120, height: 120, borderRadius: 60, background: "var(--lime)", color: "var(--on-lime)", display: "flex", alignItems: "center", justifyContent: "center" }}>
@@ -100,7 +100,7 @@ export default function RootJogar() {
       reload();
     };
     return (
-      <main className="stack" style={{ minHeight: "100dvh", padding: "20px 16px 24px", gap: 14 }}>
+      <main className="stack" style={{ minHeight: "var(--tela)", padding: "20px 16px 24px", gap: 14 }}>
         {header}
         <div style={{ height: 10, borderRadius: 5, background: "var(--line)", overflow: "hidden" }} aria-hidden="true">
           <div style={{ height: 10, width: `${frac * 100}%`, background: late ? "var(--root-orange)" : "var(--lime)", borderRadius: 5, transition: "width 0.2s linear" }} />
@@ -147,7 +147,7 @@ export default function RootJogar() {
     const bg = right ? "var(--lime)" : "var(--root-orange)";
     const correctIdx = q.correct ?? [];
     return (
-      <main className="stack" style={{ minHeight: "100dvh", padding: "20px 20px 28px", background: bg, color: "var(--on-lime)", transition: "background 0.4s" }} role="status">
+      <main className="stack" style={{ minHeight: "var(--tela)", padding: "20px 20px 28px", background: bg, color: "var(--on-lime)", transition: "background 0.4s" }} role="status">
         {header}
         <div className="grow stack" style={{ alignItems: "center", justifyContent: "center", textAlign: "center", gap: 18 }}>
           <span className="boom" style={{ width: 120, height: 120, borderRadius: 60, background: "var(--on-lime)", color: right ? "var(--lime)" : "var(--root-orange)", display: "flex", alignItems: "center", justifyContent: "center" }}>
@@ -171,7 +171,7 @@ export default function RootJogar() {
   const pos = me?.position ?? 0;
   const medal = pos === 1 ? "OURO" : pos === 2 ? "PRATA" : pos === 3 ? "BRONZE" : "BOA";
   return (
-    <main className="stack" style={{ minHeight: "100dvh", padding: "20px 20px 28px", gap: 18 }}>
+    <main className="stack" style={{ minHeight: "var(--tela)", padding: "20px 20px 28px", gap: 18 }}>
       {header}
       {me ? (
         <>

@@ -44,7 +44,7 @@ export function InstallGate() {
   };
 
   return (
-    <main className="px stack" style={{ minHeight: "100dvh", paddingTop: 36, paddingBottom: 36, gap: 20 }}>
+    <main className="px stack" style={{ minHeight: "var(--tela)", paddingTop: 36, paddingBottom: 36, gap: 20 }}>
       <Logo />
       <div>
         <h1 className="title-l" style={{ fontSize: 28 }}>Baixe o app da Base</h1>
@@ -116,7 +116,7 @@ export function NotifGate({ onDone }: { onDone: () => void }) {
 
   if (perm === "unsupported") {
     return (
-      <main className="px stack" style={{ minHeight: "100dvh", justifyContent: "center", gap: 16 }}>
+      <main className="px stack" style={{ minHeight: "var(--tela)", justifyContent: "center", gap: 16 }}>
         <Logo />
         <h1 className="title-l" style={{ fontSize: 26 }}>Notificações</h1>
         <p className="muted" style={{ margin: 0, lineHeight: 1.5 }}>
@@ -130,7 +130,7 @@ export function NotifGate({ onDone }: { onDone: () => void }) {
   }
 
   return (
-    <main className="px stack" style={{ minHeight: "100dvh", justifyContent: "center", gap: 18 }}>
+    <main className="px stack" style={{ minHeight: "var(--tela)", justifyContent: "center", gap: 18 }}>
       <Logo />
       <span style={{ width: 72, height: 72, borderRadius: 24, background: "var(--lime)", color: "var(--on-lime)", display: "flex", alignItems: "center", justifyContent: "center" }}>
         <BellRing size={36} aria-hidden="true" />

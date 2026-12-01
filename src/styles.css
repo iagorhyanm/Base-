@@ -45,10 +45,23 @@ a:hover { color: var(--lime-hover); }
 :focus-visible { outline: 2px solid var(--lime); outline-offset: 2px; }
 img { display: block; max-width: 100%; }
 
+/*
+ * iPhone com o app instalado: a tela vai até o topo, por baixo da barra de status
+ * (hora, sinal, bateria), e o sistema desfoca o que fica ali. Então:
+ *  - o conteúdo começa abaixo da barra (--topo = altura dela; 0 em outros aparelhos);
+ *  - uma faixa sólida fica atrás da barra, para nada rolar por baixo dela.
+ */
+:root { --topo: env(safe-area-inset-top, 0px); --tela: calc(100dvh - var(--topo)); }
+body::before {
+  content: ""; position: fixed; top: 0; left: 0; right: 0; height: var(--topo);
+  background: var(--bg); z-index: 1000; pointer-events: none;
+}
+
 .app {
   max-width: 480px;
   margin: 0 auto;
   min-height: 100dvh;
+  padding-top: var(--topo);
   background: var(--bg);
   position: relative;
 }
@@ -278,7 +291,7 @@ a.card.outline:hover { background: var(--surface); }
   border-radius: 24px 24px 0 0; border-top: 1px solid var(--line);
   padding: 20px 20px calc(24px + env(safe-area-inset-bottom));
 }
-.story-view { position: fixed; inset: 0; z-index: 60; display: flex; justify-content: center; background: #050a07; }
+.story-view { position: fixed; inset: 0; z-index: 60; display: flex; justify-content: center; background: #050a07; padding-top: var(--topo); }
 .story-view > div { width: 100%; max-width: 480px; display: flex; flex-direction: column; padding: 20px; }
 
 /* ---------- toast */
@@ -340,12 +353,12 @@ a.card.outline:hover { background: var(--surface); }
 
 /* ---------- base root */
 :root { --ans-a: #c8f169; --ans-b: #f08a5d; --ans-c: #6cc4e8; --ans-d: #b49cf0; --root-orange: #f08a5d; }
-.root-wide { min-height: 100dvh; background: var(--bg); }
+.root-wide { min-height: 100dvh; padding-top: var(--topo); background: var(--bg); }
 .root-letter {
   flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; background: var(--bg);
   font-family: var(--font-title); font-weight: 900; border-radius: 12px;
 }
-.stage-wrap { position: fixed; inset: 0; background: #08110c; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.stage-wrap { position: fixed; inset: 0; padding-top: var(--topo); background: #08110c; display: flex; align-items: center; justify-content: center; overflow: hidden; }
 .stage { width: 1280px; height: 720px; flex-shrink: 0; background: var(--bg); color: var(--text); position: relative; overflow: hidden; transform-origin: center; }
 .pop { animation: pop 0.45s cubic-bezier(0.3, 1.6, 0.5, 1) both; }
 @keyframes pop { from { transform: scale(0); } to { transform: none; } }

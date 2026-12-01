@@ -70,7 +70,7 @@ function Painel() {
   const r = last ? momentResults(last) : null;
 
   return (
-    <main style={{ display: "flex", flexDirection: "column", minHeight: "100dvh" }}>
+    <main style={{ display: "flex", flexDirection: "column", minHeight: "var(--tela)" }}>
       <header style={{ padding: "16px 20px 14px", borderBottom: "1px solid var(--line)" }}>
         <div className="row">
           <BackButton />

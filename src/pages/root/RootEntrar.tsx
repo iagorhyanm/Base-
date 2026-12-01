@@ -14,7 +14,7 @@ export default function RootEntrar() {
   const [busy, setBusy] = useState(false);
 
   return (
-    <main className="px stack" style={{ minHeight: "100dvh", paddingTop: 20 }}>
+    <main className="px stack" style={{ minHeight: "var(--tela)", paddingTop: 20 }}>
       <header className="row"><BackButton /><RootLogo size={22} /></header>
       <form
         className="stack"
