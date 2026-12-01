@@ -7,19 +7,22 @@
  */
 import { useEffect, useState, useSyncExternalStore } from "react";
 import type {
-  AppState, Event, LessonDayKey, LiveKind, LiveMoment, LiveResponse, Notification, PGMessage, Post, PostTag,
+  AppState, Event, LessonDayKey, LiveKind, LiveMoment, LiveResponse, Notification, Post, PostTag,
   PrayerDraw, PrayerRequest, RootActive, StudyAnswer, User,
 } from "../types";
-import { EMPTY_USER, STORIES } from "./seed";
+import { EMPTY_USER } from "./seed";
 import { licao } from "./licao";
 import { initials, isoDate } from "../utils";
-import { call, CallError, checkPin, fileUrl, forgetIdentity, getIdentity, getPin, MODE, onChanges, setPin, uploadImage } from "./api";
+import { call, CallError, fileUrl, forgetIdentity, getIdentity, MODE, onChanges, saveIdentity, uploadImage } from "./api";
 
 export { MODE, serverNow } from "./api";
 
 /** Documento como o servidor devolve. */
 type D<T = Record<string, any>> = { id: string; ref: string; data: T; created: number; updated: number; mine: boolean; device?: string };
-type Dev = { id: string; nickname: string; profile: Record<string, any>; created: number };
+type Dev = {
+  id: string; nickname: string; email: string | null; profile: Record<string, any>; created: number;
+  perms: string[]; tags: { id: string; name: string; color: string }[];
+};
 
 // ---------------------------------------------------------------- cache bruto
 
@@ -27,7 +30,7 @@ const raw = {
   posts: [] as D[], amens: [] as D[], comments: [] as D[], votes: [] as D[], saves: [] as D[],
   events: [] as D[], going: [] as D[],
   prayers: [] as D[], praying: [] as D[], draws: [] as PrayerDraw[],
-  pgs: [] as D[], polls: [] as D[], pollVotes: [] as D[], messages: [] as D[],
+  stories: [] as D[],
   answers: [] as D[], notifications: [] as D[],
   live: null as null | { moment: { id: string; created: number; data: any } | null; responses: { device: string; data: any }[]; prayer?: any },
   rootActive: null as RootActive | null,
@@ -76,6 +79,13 @@ function buildUser(): User {
     verseMemorized: !!p.verseMemorized,
     quarterComplete: (p.lessonDays || 0) >= 13 * 6,
     rootPodiums: p.rootPodiums || 0,
+    email: me.email ?? "",
+    phone: p.phone || "",
+    city: p.city || "",
+    bairro: p.bairro || "",
+    religion: p.religion || "",
+    perms: me.perms ?? [],
+    tags: me.tags ?? [],
   };
 }
 
@@ -114,13 +124,6 @@ function build(): AppState {
     id: a.id, day: a.data.day, authorId: a.mine ? user.id : a.device ?? "", name: a.data.name, ini: a.data.ini, color: a.data.color, text: a.data.text, shared: !!a.data.shared,
   }));
 
-  const pgRecs = [...raw.pgs].sort((a, b) => (a.data.sort ?? 0) - (b.data.sort ?? 0));
-  const pgRec = pgRecs.find((p) => p.data.name === user.pg) ?? pgRecs[0];
-  const poll = pgRec ? raw.polls.find((p) => p.ref === pgRec.id) : undefined;
-  const pollVotes = poll ? raw.pollVotes.filter((v) => v.ref === poll.id) : [];
-  const messages: PGMessage[] = raw.messages
-    .map((m) => ({ id: m.id, authorId: m.mine ? user.id : m.device ?? "", name: m.mine ? "Você" : m.data.name, color: m.data.color, text: m.data.text, createdAt: m.created }))
-    .sort((a, b) => a.createdAt - b.createdAt);
 
   const lm = raw.live?.moment;
   const live: LiveMoment | null = lm
@@ -148,14 +151,10 @@ function build(): AppState {
     classGoingCount: classEvent?.going ?? 0,
     studyDone: arr(me?.profile.studyDone).filter((k) => k.startsWith(`${licao.number}:`)).map((k) => k.split(":")[1] as LessonDayKey),
     answers, prayers, prayersWeek: counters.prayersWeek,
-    pgs: pgRecs.map((p) => p.data.name),
-    pg: {
-      id: pgRec?.id ?? "", name: pgRec?.data.name ?? "PG", members: counters.members, leader: pgRec?.data.leader ?? "",
-      next: pgRec?.data.next ?? "", nextPlace: pgRec?.data.nextPlace ?? "", messages,
-      poll: poll ? { id: poll.id, question: poll.data.question, options: arr(poll.data.options).map((label, i) => ({ label, votes: pollVotes.filter((v) => v.data.option === i).length })), myVote: pollVotes.find((v) => v.mine)?.data.option } : null,
-    },
     live, notifications,
-    stories: STORIES.map((s) => ({ ...s, seen: seen.has(s.id) })),
+    stories: raw.stories.map((s) => ({
+      id: s.id, label: s.data.label, ini: s.data.ini, bg: s.data.bg, title: s.data.title, text: s.data.text, href: s.data.href || undefined, seen: seen.has(s.id),
+    })),
     myStory: me?.profile.myStory?.text ? me.profile.myStory : undefined,
     myDraws: raw.draws,
     rootActive: raw.rootActive,
@@ -176,13 +175,13 @@ export function useAppState() {
 
 // ---------------------------------------------------------------- busca por grupos
 
-type Group = "feed" | "agenda" | "prayers" | "pg" | "answers" | "notifications" | "live" | "root" | "me";
-const ALL: Group[] = ["feed", "agenda", "prayers", "pg", "answers", "notifications", "live", "root"];
+type Group = "feed" | "agenda" | "prayers" | "answers" | "notifications" | "live" | "root" | "me" | "grupos";
+const ALL: Group[] = ["feed", "agenda", "prayers", "answers", "notifications", "live", "root"];
 
 async function fetchGroup(g: Group) {
   switch (g) {
     case "feed": {
-      const r = await call<{ posts: D[]; amens: D[]; comments: D[]; votes: D[]; saves: D[] }>("feed");
+      const r = await call<{ posts: D[]; amens: D[]; comments: D[]; votes: D[]; saves: D[]; stories: D[] }>("feed");
       Object.assign(raw, r);
       break;
     }
@@ -194,14 +193,9 @@ async function fetchGroup(g: Group) {
       Object.assign(raw, r);
       break;
     }
-    case "pg": {
-      const r = await call<{ pgs: D[]; polls: D[]; votes: D[]; messages: D[] }>("pg", { pg: me?.profile.pg ?? "" });
-      raw.pgs = r.pgs;
-      raw.polls = r.polls;
-      raw.pollVotes = r.votes;
-      raw.messages = r.messages;
+    case "grupos":
+      // As telas de grupos buscam os próprios dados (ver onGroupsChange).
       break;
-    }
     case "answers":
       raw.answers = await call("answers", { lesson: licao.number });
       break;
@@ -224,7 +218,7 @@ const TOPIC_GROUPS: Record<string, Group[]> = {
   posts: ["feed"], amens: ["feed"], comments: ["feed"], post_votes: ["feed"], saves: ["feed"],
   events: ["agenda"], event_going: ["agenda"],
   prayers: ["prayers"], prayer_praying: ["prayers"],
-  pgs: ["pg"], pg_polls: ["pg"], pg_poll_votes: ["pg"], pg_messages: ["pg"],
+  groups: ["grupos"], group_messages: ["grupos"], stories: ["feed"], tags: ["me"], members: ["me"],
   answers: ["answers"], notifications: ["notifications"],
   live_moments: ["live"], live_responses: ["live"], prayer_letters: ["live"], prayer_draws: ["live", "prayers"],
   root_games: ["root"], root_players: ["root"], root_answers: ["root"],
@@ -239,6 +233,15 @@ export const onRootChange = (fn: () => void) => {
   };
 };
 
+/** Quem quer saber de mudanças nos grupos (lista de grupos, conversa aberta). */
+const groupListeners = new Set<() => void>();
+export const onGroupsChange = (fn: () => void) => {
+  groupListeners.add(fn);
+  return () => {
+    groupListeners.delete(fn);
+  };
+};
+
 const pending = new Set<Group>();
 let timer: ReturnType<typeof setTimeout> | null = null;
 function refresh(groups: Group[], delay = 80) {
@@ -249,6 +252,7 @@ function refresh(groups: Group[], delay = 80) {
     const gs = [...pending];
     pending.clear();
     if (gs.includes("root")) rootListeners.forEach((l) => l());
+    if (gs.includes("grupos")) groupListeners.forEach((l) => l());
     await Promise.allSettled(gs.map(fetchGroup));
     emit();
   }, delay);
@@ -257,7 +261,7 @@ function refresh(groups: Group[], delay = 80) {
 async function refreshCounters() {
   if (!me) return;
   try {
-    counters = await call("counters", { pg: me.profile.pg || raw.pgs[0]?.data.name || "" });
+    counters = await call("counters", { pg: me.profile.pg || "" });
     emit();
   } catch {
     /* mantém */
@@ -310,9 +314,19 @@ export async function init() {
   }
 }
 
-/** Primeira vez neste aparelho: só o apelido e o PG. */
-export async function createAccount(nickname: string, pg: string) {
-  me = await call("register", { nickname, pg });
+export interface SignupData {
+  name: string;
+  email: string;
+  password: string;
+  phone: string;
+  city: string;
+  bairro: string;
+  religion: "adventista" | "visita";
+}
+
+async function enter(r: { token: string; me: Dev }) {
+  saveIdentity({ id: r.me.id, token: r.token });
+  me = r.me;
   needsOnboarding = false;
   error = undefined;
   ready = false;
@@ -320,12 +334,31 @@ export async function createAccount(nickname: string, pg: string) {
   await startSession();
 }
 
-export async function listPGs(): Promise<string[]> {
+/** Cria a conta e já entra. */
+export async function signup(data: SignupData) {
+  await enter(await call("signup", { ...data }));
+}
+
+/** Entra com e-mail e senha. */
+export async function login(email: string, password: string) {
+  await enter(await call("login", { email, password }));
+}
+
+/** Sai da conta neste aparelho. */
+export async function logout() {
+  const ident = getIdentity();
   try {
-    return await call<string[]>("pgNames");
+    if (ident) await call("logout", { token: ident.token });
   } catch {
-    return ["PG Norte", "PG Sul", "PG Leste"];
+    /* sai mesmo sem internet */
   }
+  forgetIdentity();
+  location.href = "/";
+}
+
+/** Marca no perfil que o app está instalado na tela de início (para o dashboard). */
+export async function markInstalled() {
+  if (me && !me.profile.installed) await patchMe({ set: { installed: true } }).catch(() => undefined);
 }
 
 /** Chamado a cada troca de tela: atualiza na hora o que a tela mostra. */
@@ -334,7 +367,6 @@ export function setRoute(pathname: string) {
   const g: Group[] =
     pathname === "/" ? ["feed", "live", "notifications"]
     : pathname === "/oracao" ? ["prayers"]
-    : pathname === "/pg" ? ["pg"]
     : pathname.startsWith("/licao") ? ["answers"]
     : pathname === "/agenda" || pathname === "/sabado" ? ["agenda"]
     : pathname === "/notificacoes" ? ["notifications"]
@@ -375,44 +407,19 @@ export function useOnlineCount() {
   return Math.max(n, 1);
 }
 
-// ---------------------------------------------------------------- modo coordenador (por aba, com PIN)
+// ---------------------------------------------------------------- permissões (pelas tags da conta)
 
-const coordListeners = new Set<() => void>();
-let coord = !!getPin() && checkPin(getPin());
-/** `?coord=1` pede o PIN; `?coord=0` desliga. */
-export const coordRequestedByUrl = (() => {
-  try {
-    const p = new URLSearchParams(location.search).get("coord");
-    if (p === "0") setPin(null);
-    return p === "1" && !coord;
-  } catch {
-    return false;
-  }
-})();
-if (!getPin()) coord = false;
+export type Perm = "aoVivo" | "envelope" | "root" | "notificar" | "grupos" | "membros" | "tags" | "limpeza";
 
-export const isCoordinator = () => coord;
-/** Liga com o PIN certo (devolve false se errado) ou desliga. */
-export function setCoordinator(on: boolean, pin?: string): boolean {
-  if (on) {
-    if (!pin || !checkPin(pin)) return false;
-    setPin(pin);
-  } else setPin(null);
-  coord = on;
-  coordListeners.forEach((l) => l());
-  if (started) refresh(["live"], 0);
-  return true;
+/** A conta pode fazer isso? (as permissões vêm das tags, definidas no dashboard da Direção) */
+export const can = (perm: Perm, s: AppState = state) => s.user.perms.includes(perm);
+export function useCan(perm: Perm) {
+  return useAppState().user.perms.includes(perm);
 }
+/** Coordena alguma coisa ao vivo (Painel Ao Vivo). */
 export function useCoordinator() {
-  return useSyncExternalStore(
-    (fn) => {
-      coordListeners.add(fn);
-      return () => {
-        coordListeners.delete(fn);
-      };
-    },
-    () => coord,
-  );
+  const p = useAppState().user.perms;
+  return p.includes("aoVivo") || p.includes("envelope");
 }
 
 // ---------------------------------------------------------------- feed e posts
@@ -577,34 +584,18 @@ export async function toggleAnswered(id: string) {
   if (p) await run(() => call("update", { col: "prayers", id, data: { answered: !p.data.answered } }), "prayers");
 }
 
-// ---------------------------------------------------------------- chat do PG
+// ---------------------------------------------------------------- grupos e direção (as telas chamam o servidor direto)
 
-export async function sendPGMessage(text: string) {
-  const t = text.trim();
-  const u = buildUser();
-  if (!t || !state.pg.id) return;
-  await run(() => call("create", { col: "pg_messages", ref: state.pg.id, data: { name: u.name, color: u.avatarColor, text: t } }), "pg");
-}
-
-export async function votePGPoll(option: number) {
-  const poll = state.pg.poll;
-  if (!poll) return;
-  const mine = raw.pollVotes.find((v) => v.ref === poll.id && v.mine);
-  await run(async () => {
-    if (!mine) await call("create", { col: "pg_poll_votes", ref: poll.id, data: { option } });
-    else if (mine.data.option === option) await call("remove", { col: "pg_poll_votes", id: mine.id });
-    else await call("update", { col: "pg_poll_votes", id: mine.id, data: { option } });
-  }, "pg");
-}
+export { call as callServer };
 
 // ---------------------------------------------------------------- perfil
 
 export async function updateProfile(
-  patch: Partial<Pick<User, "name" | "pg" | "bio" | "avatarImage" | "coverImage" | "avatarColor">>,
+  patch: Partial<Pick<User, "name" | "pg" | "bio" | "avatarImage" | "coverImage" | "avatarColor" | "phone" | "city" | "bairro" | "religion">>,
 ) {
   const cur = buildUser();
   const set: Record<string, unknown> = {};
-  if (patch.pg !== undefined) set.pg = patch.pg;
+  for (const k of ["pg", "phone", "city", "bairro", "religion"] as const) if (patch[k] !== undefined) set[k] = patch[k]!.trim();
   if (patch.bio !== undefined) set.bio = patch.bio;
   if (patch.avatarColor !== undefined) set.avatarColor = patch.avatarColor;
   for (const [k, field] of [["avatarImage", "avatarUrl"], ["coverImage", "coverUrl"]] as const) {
@@ -613,7 +604,6 @@ export async function updateProfile(
     set[field] = v?.startsWith("data:") ? await uploadImage(v) : v ?? null;
   }
   await patchMe({ nickname: patch.name, set });
-  refresh(["pg"], 0);
   refreshCounters();
 }
 

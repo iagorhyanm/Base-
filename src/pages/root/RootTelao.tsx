@@ -1,8 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { Check } from "lucide-react";
-import { rootCall, useCoordinator } from "../../data/store";
-import { PinDialog } from "../../components/PinDialog";
+import { rootCall, useCan } from "../../data/store";
 import { toast } from "../../components/Toast";
 import { ANS, avatarColor, fmt, ini, Letter, POINTS_LABEL, RootLogo, Stage, useCountdown, useRootGame, type RootGame } from "./common";
 
@@ -11,12 +10,11 @@ const big = { fontFamily: "var(--font-title)", fontWeight: 900 } as const;
 export default function RootTelao() {
   const { gameId } = useParams();
   const { game, error, setGame } = useRootGame(gameId);
-  const coord = useCoordinator();
-  const [askPin, setAskPin] = useState(false);
+  const coord = useCan("root");
   const [busy, setBusy] = useState(false);
 
   const advance = async () => {
-    if (!coord) return setAskPin(true);
+    if (!coord) return toast("Entre com uma conta que tenha acesso ao Base Root para comandar o jogo.");
     if (busy || !game || game.status === "ended") return;
     setBusy(true);
     try {
@@ -64,12 +62,11 @@ export default function RootTelao() {
           </div>
         )}
         {!coord && game.status !== "ended" && (
-          <button type="button" className="pill outline sm" style={{ position: "absolute", left: 40, bottom: 12 }} onClick={() => setAskPin(true)}>
-            Comandar (PIN do coordenador)
-          </button>
+          <span className="small muted" style={{ position: "absolute", left: 40, bottom: 16 }}>
+            Para comandar, entre com uma conta que tenha acesso ao Base Root.
+          </span>
         )}
       </Stage>
-      {askPin && <PinDialog onClose={() => setAskPin(false)} />}
     </>
   );
 }

@@ -47,7 +47,7 @@ export default function Feed() {
             <Bell size={22} aria-hidden="true" />
             {unread && <span className="dot" aria-hidden="true" />}
           </Link>
-          <Link to="/pg" className="icon-btn" aria-label="Chat do PG">
+          <Link to="/grupos" className="icon-btn" aria-label="Grupos">
             <MessageCircle size={22} aria-hidden="true" />
           </Link>
         </div>

@@ -158,9 +158,9 @@ export default function NovoPost() {
 
         <div className="list-box">
           <label className="list-row">
-            <span>Marcar PG ou lição</span>
+            <span>Marcar</span>
             <select value={linked} onChange={(e) => setLinked(e.target.value)}>
-              {[...new Set([s.user.pg, ...s.pgs, `Lição ${licao.number}`].filter(Boolean))].map((m) => <option key={m}>{m}</option>)}
+              {[...new Set([s.user.pg, `Lição ${licao.number}`].filter(Boolean))].map((m) => <option key={m}>{m}</option>)}
             </select>
           </label>
           <label className="list-row">

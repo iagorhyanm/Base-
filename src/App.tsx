@@ -2,9 +2,9 @@ import { useEffect, useState } from "react";
 import { Route, Routes, useLocation } from "react-router-dom";
 import { BottomNav } from "./components/BottomNav";
 import { Toaster } from "./components/Toast";
-import { coordRequestedByUrl, init, setRoute, startTelao, useAppState, useCoordinator } from "./data/store";
-import { getIdentity } from "./data/api";
-import { PinDialog } from "./components/PinDialog";
+import { init, markInstalled, setRoute, startTelao, useAppState, useCan } from "./data/store";
+import { getIdentity, MODE } from "./data/api";
+import { isMobile, isStandalone, notifPermission, syncPushSubscription } from "./data/push";
 import Feed from "./pages/Feed";
 import Agenda from "./pages/Agenda";
 import Sabado from "./pages/Sabado";
@@ -12,12 +12,16 @@ import NovoPost from "./pages/NovoPost";
 import Licao from "./pages/Licao";
 import Estudo from "./pages/Estudo";
 import Oracao from "./pages/Oracao";
-import ChatPG from "./pages/ChatPG";
 import Perfil from "./pages/Perfil";
 import AoVivo from "./pages/AoVivo";
 import Telao from "./pages/Telao";
 import Notificacoes from "./pages/Notificacoes";
-import Entrar from "./pages/Entrar";
+import Entrar from "./pages/entrada/Entrar";
+import { InstallGate, NotifGate } from "./pages/entrada/Gates";
+import Grupos from "./pages/grupos/Grupos";
+import Grupo from "./pages/grupos/Grupo";
+import GrupoEditor from "./pages/grupos/GrupoEditor";
+import Direcao from "./pages/direcao/Direcao";
 import RootLista from "./pages/root/RootLista";
 import RootEditor from "./pages/root/RootEditor";
 import RootTelao from "./pages/root/RootTelao";
@@ -27,21 +31,34 @@ import { RootConvite } from "./pages/root/RootConvite";
 
 const COM_BARRA = ["/", "/agenda", "/licao", "/perfil"];
 
+/**
+ * No celular, instalar o app e ativar as notificações é obrigatório.
+ * No computador (telão, Base Root, painel) não pede.
+ */
+const mobileGate = () => isMobile() && MODE === "remote";
+
 export default function App() {
   const { pathname, hash } = useLocation();
   const s = useAppState();
   const isTelao = pathname === "/telao";
   const isRootTelao = pathname.startsWith("/root/telao/");
   const isRootAdmin = pathname === "/root" || pathname.startsWith("/root/criar") || pathname.startsWith("/root/editar");
-  const coord = useCoordinator();
-  const [askPin, setAskPin] = useState(coordRequestedByUrl);
+  const podeRoot = useCan("root");
+  const [notifOk, setNotifOk] = useState(() => !mobileGate() || notifPermission() === "granted");
 
   useEffect(() => {
-    // Telões não precisam de apelido: só leem o que está no ar.
+    // Telões não precisam de conta: só leem o que está no ar.
     if (isTelao || (isRootTelao && !getIdentity())) startTelao();
     else init();
     // Abre a conexão uma vez só, ao carregar o app.
   }, []);
+
+  // Com a conta aberta: marca "app instalado" e mantém a inscrição das notificações em dia.
+  useEffect(() => {
+    if (!s.user.id) return;
+    if (isStandalone()) markInstalled();
+    syncPushSubscription().catch(() => undefined);
+  }, [s.user.id]);
 
   useEffect(() => {
     if (!hash) window.scrollTo(0, 0);
@@ -56,6 +73,16 @@ export default function App() {
         <Routes><Route path="/root/telao/:gameId" element={<RootTelao />} /></Routes>
         <Toaster />
       </>
+    );
+  }
+
+  // Celular fora do app instalado: primeiro instalar (no iPhone, a conta do Safari não passa para o app).
+  if (mobileGate() && !isStandalone()) {
+    return (
+      <div className="app">
+        <InstallGate />
+        <Toaster />
+      </div>
     );
   }
 
@@ -89,10 +116,19 @@ export default function App() {
     );
   }
 
+  if (!notifOk) {
+    return (
+      <div className="app">
+        <NotifGate onDone={() => setNotifOk(true)} />
+        <Toaster />
+      </div>
+    );
+  }
+
   if (isRootAdmin) {
     return (
       <>
-        {coord ? (
+        {podeRoot ? (
           <Routes>
             <Route path="/root" element={<RootLista />} />
             <Route path="/root/criar" element={<RootEditor />} />
@@ -101,11 +137,10 @@ export default function App() {
         ) : (
           <main className="root-wide px stack" style={{ justifyContent: "center", alignItems: "center", textAlign: "center" }}>
             <h1 className="title-l">Base Root</h1>
-            <p className="muted" style={{ margin: 0 }}>Criar e comandar quizzes é com o coordenador.</p>
-            <button type="button" className="cta" style={{ maxWidth: 360 }} onClick={() => setAskPin(true)}>Digitar o PIN do coordenador</button>
+            <p className="muted" style={{ margin: 0 }}>Criar e comandar quizzes é com quem tem a tag certa (por exemplo, Professor ou Coordenador).</p>
+            <a href="/" className="pill outline">Voltar pro feed</a>
           </main>
         )}
-        {askPin && <PinDialog onClose={() => setAskPin(false)} />}
         <Toaster />
       </>
     );
@@ -123,14 +158,17 @@ export default function App() {
         <Route path="/licao" element={<Licao />} />
         <Route path="/licao/:dia" element={<Estudo />} />
         <Route path="/oracao" element={<Oracao />} />
-        <Route path="/pg" element={<ChatPG />} />
+        <Route path="/grupos" element={<Grupos />} />
+        <Route path="/grupos/novo" element={<GrupoEditor />} />
+        <Route path="/grupos/:id" element={<Grupo />} />
+        <Route path="/grupos/:id/editar" element={<GrupoEditor />} />
+        <Route path="/direcao" element={<Direcao />} />
         <Route path="/perfil" element={<Perfil />} />
         <Route path="/ao-vivo" element={<AoVivo />} />
         <Route path="/notificacoes" element={<Notificacoes />} />
         <Route path="*" element={<Feed />} />
       </Routes>
       {COM_BARRA.includes(pathname) && <BottomNav />}
-      {askPin && <PinDialog onClose={() => setAskPin(false)} />}
       <RootConvite />
       <Toaster />
     </div>

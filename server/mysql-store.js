@@ -13,11 +13,18 @@ export async function createMysqlStore(config) {
   const dir = join(here, "migrations");
   for (const f of (await readdir(dir)).filter((x) => x.endsWith(".sql")).sort()) {
     const sql = await readFile(join(dir, f), "utf8");
-    for (const stmt of sql.split(/;\s*\n/).map((x) => x.replace(/^\s*--.*$/gm, "").trim()).filter(Boolean)) await pool.query(stmt);
+    for (const stmt of sql.split(/;\s*\n/).map((x) => x.replace(/^\s*--.*$/gm, "").trim()).filter(Boolean)) {
+      try {
+        await pool.query(stmt);
+      } catch (e) {
+        // ALTER já aplicado antes: coluna ou índice já existe.
+        if (!["ER_DUP_FIELDNAME", "ER_DUP_KEYNAME"].includes(e.code)) throw e;
+      }
+    }
   }
 
   const toDoc = (r) => ({ id: r.id, col: r.col, device: r.device, ref: r.ref, uniq: r.uniq, data: JSON.parse(r.data), created: Number(r.created), updated: Number(r.updated) });
-  const toDev = (r) => ({ id: r.id, keyHash: r.key_hash, nickname: r.nickname, profile: JSON.parse(r.profile), created: Number(r.created), lastSeen: Number(r.last_seen) });
+  const toDev = (r) => ({ id: r.id, keyHash: r.key_hash, nickname: r.nickname, email: r.email ?? null, passHash: r.pass_hash ?? null, profile: JSON.parse(r.profile), created: Number(r.created), lastSeen: Number(r.last_seen) });
 
   return {
     pool,
@@ -27,10 +34,44 @@ export async function createMysqlStore(config) {
     },
     async putDevice(d) {
       await pool.query(
-        `INSERT INTO devices (id, key_hash, nickname, pg, profile, created, last_seen) VALUES (?, ?, ?, ?, ?, ?, ?)
-         ON DUPLICATE KEY UPDATE nickname = VALUES(nickname), pg = VALUES(pg), profile = VALUES(profile)`,
-        [d.id, d.keyHash, d.nickname, d.profile?.pg ?? "", JSON.stringify(d.profile ?? {}), d.created, d.lastSeen ?? d.created],
+        `INSERT INTO devices (id, key_hash, nickname, pg, profile, created, last_seen, email, pass_hash) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+         ON DUPLICATE KEY UPDATE nickname = VALUES(nickname), pg = VALUES(pg), profile = VALUES(profile), email = VALUES(email), pass_hash = VALUES(pass_hash)`,
+        [d.id, d.keyHash ?? "", d.nickname, d.profile?.pg ?? "", JSON.stringify(d.profile ?? {}), d.created, d.lastSeen ?? d.created, d.email ?? null, d.passHash ?? null],
       );
+    },
+    async getDeviceByEmail(email) {
+      const [rows] = await pool.query("SELECT * FROM devices WHERE email = ?", [email]);
+      return rows[0] ? toDev(rows[0]) : null;
+    },
+    async listDevices() {
+      const [rows] = await pool.query("SELECT * FROM devices ORDER BY created");
+      return rows.map(toDev);
+    },
+    async deleteDevice(id) {
+      await pool.query("DELETE FROM devices WHERE id = ?", [id]);
+      await pool.query("DELETE FROM sessions WHERE account = ?", [id]);
+    },
+    async putSession(s) {
+      await pool.query("INSERT INTO sessions (hash, account, created) VALUES (?, ?, ?)", [s.hash, s.account, s.created]);
+    },
+    async getSession(hash) {
+      const [rows] = await pool.query("SELECT * FROM sessions WHERE hash = ?", [hash]);
+      return rows[0] ? { hash: rows[0].hash, account: rows[0].account, created: Number(rows[0].created) } : null;
+    },
+    async deleteSession(hash) {
+      await pool.query("DELETE FROM sessions WHERE hash = ?", [hash]);
+    },
+    async deleteSessionsOf(account) {
+      await pool.query("DELETE FROM sessions WHERE account = ?", [account]);
+    },
+    async deleteCol(col, { keepIds = [], keepRefs = [], onlyRef } = {}) {
+      let sql = "DELETE FROM docs WHERE col = ?";
+      const args = [col];
+      if (onlyRef !== undefined) { sql += " AND ref = ?"; args.push(onlyRef); }
+      if (keepIds.length) { sql += ` AND id NOT IN (${keepIds.map(() => "?").join(",")})`; args.push(...keepIds); }
+      if (keepRefs.length) { sql += ` AND ref NOT IN (${keepRefs.map(() => "?").join(",")})`; args.push(...keepRefs); }
+      const [r] = await pool.query(sql, args);
+      return r.affectedRows ?? 0;
     },
     async touchDevice(id, t) {
       await pool.query("UPDATE devices SET last_seen = ? WHERE id = ?", [t, id]);

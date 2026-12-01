@@ -3,7 +3,8 @@
  *
  * Variáveis de ambiente:
  *   DB_HOST (127.0.0.1), DB_PORT (3306), DB_USER, DB_PASSWORD, DB_NAME
- *   COORD_PIN       PIN do coordenador (o mesmo de VITE_COORD_PIN no app)
+ *   DIRECTOR_PHONES telefones que recebem a tag Diretoria (separados por vírgula)
+ *   VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT  notificações push
  *   ALLOWED_ORIGINS endereços do app separados por vírgula (ex.: https://base.bylab21.com)
  *   PORT            porta (a Hostinger define sozinha)
  *
@@ -15,12 +16,12 @@
  *   GET  /api/files/:id      mostra a imagem
  */
 import { createServer } from "node:http";
-import { createHash, timingSafeEqual } from "node:crypto";
-import { createCore, ApiError, COORD_OPS, newId } from "../shared/core.js";
+import { createHash, randomBytes, scrypt, timingSafeEqual } from "node:crypto";
+import webpush from "web-push";
+import { createCore, ApiError, newId } from "../shared/core.js";
 import { createMysqlStore } from "./mysql-store.js";
 
 const env = process.env;
-const COORD_PIN = env.COORD_PIN || "2121";
 const ORIGINS = (env.ALLOWED_ORIGINS || "https://base.bylab21.com,http://localhost:5173,http://localhost:4173").split(",").map((s) => s.trim());
 
 // Sem "await" no topo: a Hostinger (LiteSpeed) carrega este arquivo com require().
@@ -34,31 +35,59 @@ const ready = (async () => {
     password: env.DB_PASSWORD,
     database: env.DB_NAME,
   });
-  core = createCore(store);
+  core = createCore(store, {
+    sha256: async (s) => sha(s),
+    hashPassword,
+    verifyPassword,
+    directorPhones: (env.DIRECTOR_PHONES || "").split(","),
+    vapidPublicKey: env.VAPID_PUBLIC_KEY || null,
+    onNotification: (doc) => sendPush(doc).catch((e) => console.error("push:", e.message)),
+  });
   await core.ensureSeed();
   lastVersion = await store.latestVersion();
 })();
 ready.catch((e) => console.error("Falha ao abrir o banco:", e));
 
-const sha = (s) => createHash("sha256").update(String(s)).digest("hex");
-const keyCache = new Map(); // deviceId -> hash da chave (evita consultar o banco a cada pedido)
+function sha(s) {
+  return createHash("sha256").update(String(s)).digest("hex");
+}
 
-async function context(req) {
-  const id = req.headers["x-device-id"];
-  const key = req.headers["x-device-key"];
-  const pin = req.headers["x-coord-pin"];
-  const ctx = { device: null, coord: false };
-  if (typeof pin === "string" && pin.length === COORD_PIN.length) {
-    ctx.coord = timingSafeEqual(Buffer.from(pin), Buffer.from(COORD_PIN));
-  }
-  if (typeof id === "string" && typeof key === "string") {
-    const dev = await store.getDevice(id);
-    if (dev && dev.keyHash === sha(key)) {
-      ctx.device = dev;
-      keyCache.set(id, dev.keyHash);
-    }
-  }
-  return ctx;
+// Senhas: scrypt com sal (nunca guardamos a senha em si).
+function hashPassword(pw) {
+  const salt = randomBytes(16);
+  return new Promise((ok, err) =>
+    scrypt(pw, salt, 32, (e, key) => (e ? err(e) : ok(["scrypt", salt.toString("hex"), key.toString("hex")].join("$")))),
+  );
+}
+function verifyPassword(pw, stored) {
+  const [kind, saltHex, keyHex] = String(stored).split("$");
+  if (kind !== "scrypt") return Promise.resolve(false);
+  return new Promise((ok) =>
+    scrypt(pw, Buffer.from(saltHex, "hex"), 32, (e, key) => ok(!e && timingSafeEqual(key, Buffer.from(keyHex, "hex")))),
+  );
+}
+
+// Notificações push (Web Push com chaves VAPID).
+const pushOn = !!(env.VAPID_PUBLIC_KEY && env.VAPID_PRIVATE_KEY);
+if (pushOn) webpush.setVapidDetails(env.VAPID_SUBJECT || "https://base.bylab21.com", env.VAPID_PUBLIC_KEY, env.VAPID_PRIVATE_KEY);
+
+/** Manda o push de uma notificação: para uma conta (ref) ou para todos (ref vazio). */
+async function sendPush(doc) {
+  if (!pushOn) return;
+  const subs = await store.findDocs("push_subs", {});
+  const targets = doc.ref ? subs.filter((s) => s.device === doc.ref) : subs.filter((s) => s.device !== doc.device);
+  const payload = JSON.stringify({ title: doc.data.who || "Base 21", body: doc.data.text || "", url: doc.data.href || "/", tag: doc.id });
+  await Promise.all(
+    targets.map((s) =>
+      webpush.sendNotification(s.data.subscription, payload, { TTL: 3600 }).catch(async (e) => {
+        if (e.statusCode === 404 || e.statusCode === 410) await store.deleteDoc(s.id); // inscrição expirada
+      }),
+    ),
+  );
+}
+
+function context(req) {
+  return core.context(req.headers["x-device-id"], req.headers["x-device-key"]);
 }
 
 function cors(req, res) {
@@ -66,7 +95,7 @@ function cors(req, res) {
   if (origin && ORIGINS.includes(origin)) {
     res.setHeader("Access-Control-Allow-Origin", origin);
     res.setHeader("Vary", "Origin");
-    res.setHeader("Access-Control-Allow-Headers", "content-type, x-device-id, x-device-key, x-coord-pin");
+    res.setHeader("Access-Control-Allow-Headers", "content-type, x-device-id, x-device-key");
     res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
     res.setHeader("Access-Control-Max-Age", "86400");
   }
@@ -139,10 +168,8 @@ const server = createServer(async (req, res) => {
       const fn = core.ops[op];
       if (!fn) return send(res, 404, { error: "Operação desconhecida." });
       const ctx = await context(req);
-      if (COORD_OPS.includes(op) && !ctx.coord) return send(res, 403, { error: "PIN do coordenador inválido." });
       const raw = await readBody(req, 2_000_000);
       const args = raw.length ? JSON.parse(raw.toString("utf8")) : {};
-      if (op === "register") args.keyHash = sha(args.key ?? "");
       const result = await fn(ctx, args);
       return send(res, 200, { result, now: Date.now() });
     }

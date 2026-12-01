@@ -10,7 +10,6 @@ import { modelosAoVivo } from "../data/licao";
 import { BackButton } from "../components/BackButton";
 import { LiveResults } from "../components/LiveResults";
 import { Switch } from "../components/Switch";
-import { PinDialog } from "../components/PinDialog";
 import { attempt } from "../components/Toast";
 import { PrayerPanel, SavedEnvelopes } from "../components/envelope/PrayerPanel";
 
@@ -33,16 +32,14 @@ const draftFor = (kind: LiveKind, pinTop = true, showResults = true): MomentDraf
 
 export default function AoVivo() {
   const coord = useCoordinator();
-  const [askPin, setAskPin] = useState(false);
   if (!coord) {
     return (
       <main className="page">
         <header className="topbar"><BackButton /></header>
         <div className="px stack">
           <h1 className="title-l">Painel ao vivo</h1>
-          <p className="muted" style={{ margin: 0 }}>O painel é só para quem coordena a classe. Ligue o modo coordenador para usar nesta aba.</p>
-          <button type="button" className="cta" onClick={() => setAskPin(true)}>Digitar o PIN do coordenador</button>
-          {askPin && <PinDialog onClose={() => setAskPin(false)} />}
+          <p className="muted" style={{ margin: 0 }}>O painel é de quem coordena a classe. A Direção libera o acesso dando a tag certa no dashboard.</p>
+
         </div>
       </main>
     );
@@ -55,7 +52,9 @@ function Painel() {
   const online = useOnlineCount();
   const live = s.live?.status === "live" ? s.live : null;
   const last = s.live;
-  const [draft, setDraft] = useState<MomentDraft>(() => draftFor("enquete"));
+  const perms = s.user.perms;
+  const allowed = KINDS.filter((k) => perms.includes(k.kind === "oracao" ? "envelope" : "aoVivo"));
+  const [draft, setDraft] = useState<MomentDraft>(() => draftFor(allowed[0]?.kind ?? "enquete"));
   const hasOpts = draft.kind === "enquete" || draft.kind === "quiz";
 
   const pick = (kind: LiveKind) => setDraft(draftFor(kind, draft.pinTop, draft.showResults));
@@ -106,7 +105,7 @@ function Painel() {
           <>
             <h2 className="eyebrow" style={{ margin: 0 }}>Escolha o momento</h2>
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
-              {KINDS.map((k) => (
+              {allowed.map((k) => (
                 <button key={k.kind} type="button" className="template" aria-pressed={draft.kind === k.kind} onClick={() => pick(k.kind)}>
                   <span style={{ fontWeight: 800, fontSize: 14 }}>{liveKindLabel(k.kind)}</span>
                   <span style={{ fontSize: 11, opacity: 0.8 }}>{k.hint}</span>

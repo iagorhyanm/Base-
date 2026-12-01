@@ -2,7 +2,10 @@
 
 App da **Base Jovem**, a classe de jovens da Escola Sabatina da Comunidade 21. É uma rede social só da classe: lição da semana, classe de sábado, PGs (pequenos grupos), mural de oração e momentos ao vivo durante a programação, incluindo o **Envelope de oração** e o **Base Root**, um quiz ao vivo no telão.
 
-- **Sem login.** Na primeira vez, o jovem escolhe um apelido (e o PG). O aparelho ganha um `deviceId` guardado nele. O apelido pode ser trocado no Perfil.
+- **Contas:** cada pessoa cria a conta com nome, e-mail, senha, telefone, cidade, bairro e se é adventista ou visita, e entra com e-mail e senha em qualquer aparelho. O PG é opcional, no Perfil.
+- **No celular é obrigatório** adicionar o app à tela de início (iPhone e Android) e ativar as notificações.
+- **Tags e acessos:** todo mundo entra como membro. A Diretoria (o telefone em `DIRECTOR_PHONES`) dá tags no dashboard `/direcao`. Cada tag (Coordenador, Professor ou outras criadas pela Diretoria) libera acessos: Painel Ao Vivo, Envelope de oração, Base Root, Grupos, notificações e painel de membros.
+- **Grupos:** quem tem a permissão cria grupos de conversa e escolhe os membros.
 - **Tudo na Hostinger:** o app em `base.bylab21.com` e o servidor (Node + MySQL) em `api-base.bylab21.com`.
 - **Modo demo:** sem `VITE_API_URL`, tudo roda no próprio navegador (localStorage + BroadcastChannel). Dá para testar numa máquina só, com várias abas. No modo demo, cada aba é um "aparelho".
 
@@ -37,10 +40,10 @@ npm run dev          # app em modo demo: http://localhost:5173
 Para usar o servidor local também, é preciso um MySQL/MariaDB:
 
 ```bash
-DB_USER=... DB_PASSWORD=... DB_NAME=... COORD_PIN=2121 npm run server    # porta 3001
+DB_USER=... DB_PASSWORD=... DB_NAME=... DIRECTOR_PHONES=94900000000 npm run server    # porta 3001
 echo "VITE_API_URL=http://localhost:3001" > .env.local
 npm run dev
-API=http://localhost:3001 PIN=2121 node scripts/teste-servidor.mjs        # teste completo
+API=http://localhost:3001 node scripts/teste-servidor.mjs        # teste completo (usa o telefone 94900000000 como Diretoria)
 ```
 
 ## Variáveis de ambiente
@@ -50,9 +53,9 @@ Veja `.env.example`.
 | Onde | Variável | Para quê |
 | --- | --- | --- |
 | App | `VITE_API_URL` | Endereço do servidor. Sem ela, modo demo. |
-| App | `VITE_COORD_PIN` | PIN do modo coordenador. |
 | Servidor | `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME` | Banco MySQL da Hostinger (do servidor, use `127.0.0.1`). |
-| Servidor | `COORD_PIN` | O mesmo PIN. O servidor recusa ações de coordenador sem ele. |
+| Servidor | `DIRECTOR_PHONES` | Telefones (DDD + número) que recebem a tag Diretoria, separados por vírgula. |
+| Servidor | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | Chaves das notificações push (gere com `npx web-push generate-vapid-keys`). |
 | Servidor | `ALLOWED_ORIGINS` | Endereços do app que podem chamar o servidor. |
 
 As variáveis `VITE_*` entram no app na hora do build: depois de mudar, publique de novo. A senha do banco fica só nas variáveis do servidor na Hostinger, nunca no repositório.
@@ -63,32 +66,31 @@ As variáveis `VITE_*` entram no app na hora do build: depois de mudar, publique
 2. **Site do servidor:** crie o site `api-base.bylab21.com` como **Node.js**, ligado a este repositório (branch `main`):
    - arquivo de entrada: `server/index.js`;
    - sem comando de build (o servidor não precisa de build).
-3. **Variáveis do servidor:** `DB_*`, `COORD_PIN` e `ALLOWED_ORIGINS=https://base.bylab21.com`.
-4. **App:** no site `base.bylab21.com` (Vite, saída `dist`), defina `VITE_API_URL=https://api-base.bylab21.com` e `VITE_COORD_PIN` e publique de novo.
+3. **Variáveis do servidor:** `DB_*`, `DIRECTOR_PHONES`, `VAPID_*` e `ALLOWED_ORIGINS=https://base.bylab21.com`.
+4. **App:** no site `base.bylab21.com` (Vite, saída `dist`), defina `VITE_API_URL=https://api-base.bylab21.com` e publique de novo.
 5. **Migrações:** os arquivos de `server/migrations/` rodam sozinhos toda vez que o servidor inicia. Eles só criam o que falta, então podem rodar de novo sem problema. Na primeira vez, o servidor também cria a agenda, os PGs, o aviso inicial e um quiz de exemplo.
 
 **Tempo real:** cada aparelho fica conectado em `/api/stream` (Server-Sent Events) e recebe na hora o que mudou. Se a conexão cair ou não abrir, o app pergunta "o que mudou?" a cada 1,5 s. O servidor consulta a tabela `changes`, então funciona mesmo que a Hostinger rode mais de um processo.
 
 **Relógio sincronizado:** o servidor grava quando cada pergunta começou (`questionStartedAt`). Cada aparelho calcula a diferença entre o próprio relógio e o do servidor e mostra o tempo restante com base nisso. A pergunta fecha pelo relógio do servidor, que também recusa respostas fora do tempo.
 
-## Modo coordenador (PIN)
+## Direção, tags e acessos
 
-Ligue em **Perfil › Configurações › Modo coordenador** ou abra o app com `?coord=1` (por exemplo `/ao-vivo?coord=1`). O app pede o PIN (`VITE_COORD_PIN`). O modo vale só para a aba onde foi ligado. `?coord=0` desliga.
-
-> **Atenção: o PIN não é segurança de verdade.** Ele só evita que alguém lance um momento sem querer. Como não há login, quem souber o PIN consegue coordenar.
-
-O coordenador usa:
-- **Painel Ao Vivo** (`/ao-vivo`): enquete, quiz da lição, pergunta aberta, aviso e **Envelope de oração**.
-- **Base Root** (`/root`): quizzes no telão.
+- **Diretoria:** a conta com o telefone de `DIRECTOR_PHONES` vira Diretoria sozinha ao criar a conta ou entrar.
+- **Dashboard** em `/direcao` (ou Perfil › Direção):
+  - **Membros:** dados de cada um, se ativou as notificações, se instalou o app, as tags e "Gerar senha nova" para quem esqueceu.
+  - **Tags:** crie tags e escolha o que cada uma permite. Quem tem a tag ganha os acessos na hora.
+  - **Notificar:** manda notificação para toda a Base ou para quem tem uma tag.
+  - **Limpeza** (só Diretoria): apaga feed, stories, agenda, oração, grupos, momentos ao vivo, Base Root, respostas, notificações ou contas antigas. Para confirmar, é preciso digitar a palavra que aparece na tela.
 
 ## Telão
 
-- **Momentos ao vivo:** abra `/telao` no computador do projetor. Não precisa de apelido nem de PIN.
-- **Base Root:** quando o coordenador toca em **Iniciar ao vivo**, o telão abre em `/root/telao/:id`. Para comandar o jogo, o computador precisa do PIN. O coordenador avança com os botões ou com **espaço** / **→**.
+- **Momentos ao vivo:** abra `/telao` no computador do projetor. Não precisa de conta.
+- **Base Root:** quando o coordenador toca em **Iniciar ao vivo**, o telão abre em `/root/telao/:id`. Para comandar o jogo, o computador precisa estar com uma conta que tenha acesso ao Base Root. O coordenador avança com os botões ou com **espaço** / **→**.
 
 ## Base Root: como criar um quiz
 
-1. Ligue o modo coordenador e abra **`/root`** (ou Perfil › Base Root) › **Criar quiz**.
+1. Com uma conta que tenha acesso ao Base Root, abra **`/root`** (ou Perfil › Base Root) › **Criar quiz**.
 2. Dê um nome ao quiz e adicione perguntas na lista da esquerda. Arraste (ou use as setas) para reordenar.
 3. Em cada pergunta, escolha:
    - **tipo:** Quiz (2 a 4 opções) ou Verdadeiro ou falso;

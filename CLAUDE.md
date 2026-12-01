@@ -7,8 +7,10 @@ App da classe de jovens da Escola Sabatina da Comunidade 21. Vite + React + Type
 - Toda regra de negócio fica em `shared/core.js` (permissões, pontuação do Base Root, sorteio do Envelope). Roda no servidor (`server/`) e no navegador no modo demo.
 - As telas só falam com `src/data/store.ts`, que usa `src/data/api.ts` (servidor ou demo).
 - Sem `VITE_API_URL`: modo demo (localStorage + BroadcastChannel, cada aba é um aparelho).
-- Identidade sem login: `deviceId` + chave no aparelho, apelido editável.
-- Teste do servidor: `API=... PIN=... node scripts/teste-servidor.mjs`.
+- Contas com e-mail e senha (scrypt no servidor), sessão por aparelho. Diretoria pelo telefone em `DIRECTOR_PHONES`.
+- Acessos por tags (`PERMS` em `shared/core.js`); a Diretoria edita no dashboard `/direcao`. Não existe mais PIN.
+- No celular: instalar o app e ativar notificações são obrigatórios (`src/pages/entrada/Gates.tsx`). Push com VAPID (`web-push`).
+- Teste do servidor: `API=... node scripts/teste-servidor.mjs` (servidor com `DIRECTOR_PHONES=94900000000`).
 
 ## Hospedagem
 
@@ -16,14 +18,14 @@ App da classe de jovens da Escola Sabatina da Comunidade 21. Vite + React + Type
 - Não usar a Vercel para sites novos. O BibleRats (repositório bd-) continua na Vercel só até ser migrado.
 - Não usar Supabase em apps novos.
 - O PocketBase gerenciado da Hostinger não serve para tempo real (o realtime responde "Invalid realtime client") nem roda código próprio. Por isso o Base tem servidor Node próprio.
-- App: `base.bylab21.com` (Vite, saída `dist`, variáveis `VITE_API_URL` e `VITE_COORD_PIN`). Servidor: `api-base.bylab21.com` (Node, entrada `server/index.js`, variáveis `DB_*`, `COORD_PIN`, `ALLOWED_ORIGINS`). Cada push na `main` publica os dois.
+- App: `base.bylab21.com` (Vite, saída `dist`, variável `VITE_API_URL`). Servidor: `api-base.bylab21.com` (Node, entrada `server/index.js`, variáveis `DB_*`, `DIRECTOR_PHONES`, `VAPID_*`, `ALLOWED_ORIGINS`). Cada push na `main` publica os dois.
 - Migrações em `server/migrations/` rodam sozinhas ao iniciar o servidor (idempotentes).
 - Senhas só nas variáveis da Hostinger, nunca no repositório.
 - Testes da sessão de nuvem: Node precisa de `NODE_USE_ENV_PROXY=1`; o Playwright precisa de `proxy: { server: HTTPS_PROXY, bypass: "localhost" }`.
 
 ## Vocabulário
 
-- Use "PG" ou "pequeno grupo", nunca "célula".
+- Use "PG" ou "pequeno grupo", nunca "célula". O PG é só um campo opcional do perfil; conversas são nos Grupos.
 - Não existe escala, ministério nem serviço no app.
 - Use "sábado", "Escola Sabatina", "lição", "classe" e "verso para memorizar".
 - Conteúdo da lição só com placeholders em `src/data/licao.ts`. Não inventar nem copiar texto oficial da lição.

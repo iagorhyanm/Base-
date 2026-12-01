@@ -1,38 +1,88 @@
 /**
  * Teste de ponta a ponta do servidor: 3 aparelhos, Base Root completo,
  * Envelope de oração nas 3 fases e o tempo real (SSE).
- *   API=http://localhost:3001 PIN=4321 node scripts/teste-servidor.mjs
+ * O servidor precisa estar com DIRECTOR_PHONES=94900000000 (o telefone de teste da Diretoria).
+ *   API=http://localhost:3001 node scripts/teste-servidor.mjs
  */
 import { randomUUID } from "node:crypto";
 const API = process.env.API || "http://localhost:3001";
-const PIN = process.env.PIN || "2121";
+const DIRECTOR = process.env.DIRECTOR || "94900000000";
 const ok = (cond, msg) => {
   if (!cond) throw new Error("FALHOU: " + msg);
   console.log("ok -", msg);
 };
 
-function device(nickname, coord = false) {
-  const id = randomUUID();
-  const key = randomUUID() + randomUUID();
+function device(nickname, phone = "11999990000") {
+  let id = "", token = "";
+  const email = `teste.${randomUUID().slice(0, 8)}@exemplo.com`;
   const call = async (op, args = {}) => {
     const r = await fetch(`${API}/api/rpc/${op}`, {
       method: "POST",
-      headers: { "content-type": "application/json", "x-device-id": id, "x-device-key": key, ...(coord ? { "x-coord-pin": PIN } : {}) },
+      headers: { "content-type": "application/json", ...(id ? { "x-device-id": id, "x-device-key": token } : {}) },
       body: JSON.stringify(args),
     });
     const j = await r.json();
     if (!r.ok) throw Object.assign(new Error(j.error), { status: r.status });
     return j.result;
   };
-  return { id, nickname, call, register: () => call("register", { id, key, nickname, pg: "PG Norte" }) };
+  const d = {
+    nickname, email, call,
+    get id() { return id; },
+    async register() {
+      const r = await call("signup", { name: nickname, email, password: "senha123", phone, city: "Marabá", bairro: "Centro", religion: "adventista" });
+      id = r.me.id; token = r.token;
+      return r.me;
+    },
+  };
+  return d;
 }
 
-const coord = device("Teste Coord", true);
+const coord = device("Teste Diretor", DIRECTOR);
 const ana = device("Teste Ana");
 const bia = device("Teste Bia");
 const caio = device("Teste Caio");
-for (const d of [coord, ana, bia, caio]) await d.register();
-ok(true, "4 aparelhos registrados");
+const meDir = await coord.register();
+for (const d of [ana, bia, caio]) await d.register();
+ok(meDir.perms.includes("limpeza") && meDir.tags.some((t) => t.name === "Diretoria"), "telefone da Diretoria ganhou a tag Diretoria");
+ok(true, "4 contas criadas");
+
+// contas: e-mail repetido, senha errada, login em outro aparelho
+let dup = false;
+try { await device("x").call("signup", { name: "Xavier", email: ana.email, password: "senha123", phone: "11988887777", city: "A", bairro: "B", religion: "visita" }); } catch (e) { dup = e.status === 409; }
+ok(dup, "não deixa criar duas contas com o mesmo e-mail");
+let wrong = false;
+try { await device("x").call("login", { email: ana.email, password: "errada" }); } catch (e) { wrong = e.status === 401; }
+ok(wrong, "senha errada é recusada");
+const outro = await device("x").call("login", { email: ana.email, password: "senha123" });
+ok(outro.me.nickname === "Teste Ana" && outro.token, "login com e-mail e senha em outro aparelho");
+let bad = false;
+try { await device("x").call("signup", { name: "Y", email: "y@exemplo.com", password: "123", phone: "1", city: "", bairro: "", religion: "?" }); } catch (e) { bad = e.status === 400; }
+ok(bad, "cadastro incompleto é recusado");
+
+// tags e permissões
+let semPerm = false;
+try { await ana.call("liveLaunch", { kind: "aviso", question: "x" }); } catch (e) { semPerm = e.status === 403; }
+ok(semPerm, "membro comum não lança momento ao vivo");
+const tags = await coord.call("tagsList");
+const prof = tags.find((t) => t.key === "professor");
+const coordTag = tags.find((t) => t.key === "coordenador");
+ok(tags.some((t) => t.key === "diretoria") && prof && coordTag, "tags padrão: Diretoria, Coordenador e Professor");
+const members = await coord.call("members");
+ok(members.length >= 4 && members.every((m) => m.email && m.phone && m.city), "painel de membros com e-mail, telefone e cidade");
+let anaVe = false;
+try { await ana.call("members"); } catch (e) { anaVe = e.status === 403; }
+ok(anaVe, "membro comum não vê o painel de membros");
+await coord.call("setMemberTags", { accountId: caio.id, tags: [prof.id] });
+ok((await caio.call("me")).perms.includes("root"), "tag Professor deu acesso ao Base Root");
+let caioAoVivo = false;
+try { await caio.call("liveLaunch", { kind: "aviso", question: "x" }); } catch (e) { caioAoVivo = e.status === 403; }
+ok(caioAoVivo, "Professor não lança momento ao vivo (a tag não permite)");
+await coord.call("tagSave", { id: prof.id, name: "Professor", color: prof.color, perms: ["root", "grupos", "aoVivo"] });
+await new Promise((r) => setTimeout(r, 5200)); // cache das tags
+await caio.call("liveLaunch", { kind: "aviso", question: "Teste do Caio" });
+ok(true, "editei a tag Professor (aoVivo): Caio passou a lançar momento");
+await coord.call("setMemberTags", { accountId: caio.id, tags: [] });
+await coord.call("tagSave", { id: prof.id, name: "Professor", color: prof.color, perms: ["root", "grupos"] });
 
 // tempo real: abre o stream e espera um aviso
 const ac = new AbortController();
@@ -52,10 +102,6 @@ const streamGot = (async () => {
   }
 })();
 
-// sem PIN não lança
-let denied = false;
-try { await ana.call("liveLaunch", { kind: "aviso", question: "x" }); } catch (e) { denied = e.status === 403; }
-ok(denied, "sem PIN o servidor recusa lançar momento");
 
 // ---------- envelope de oração
 const { id: mid } = await coord.call("liveLaunch", { kind: "oracao" });
@@ -138,4 +184,45 @@ ok(g.status === "podium" && g.players[0].nickname === "Ana", "pódio: Ana em 1º
 const meAna = await ana.call("me");
 ok(meAna.profile.rootPodiums === 1, "conquista Pódio do Base Root registrada");
 await coord.call("liveEnd", { id: mid });
+
+// grupos
+let biaCria = false;
+try { await bia.call("groupSave", { name: "Grupo da Bia", members: [] }); } catch (e) { biaCria = e.status === 403; }
+ok(biaCria, "membro comum não cria grupo");
+const dir = await coord.call("memberDirectory");
+ok(dir.some((p) => p.name === "Teste Ana") && !("email" in dir[0]), "lista de membros para montar grupo (sem e-mail)");
+const { id: gid2 } = await coord.call("groupSave", { name: "Teste Professores", members: [ana.id] });
+ok((await ana.call("groupsMine")).some((g) => g.id === gid2), "Ana está no grupo criado");
+ok(!(await bia.call("groupsMine")).some((g) => g.id === gid2), "Bia não vê o grupo (não é membro)");
+let biaLe = false;
+try { await bia.call("group", { id: gid2 }); } catch (e) { biaLe = e.status === 404; }
+ok(biaLe, "Bia não consegue ler as mensagens do grupo");
+await ana.call("groupSend", { id: gid2, text: "Oi, grupo!" });
+const g2 = await coord.call("group", { id: gid2 });
+ok(g2.messages.some((m) => m.text === "Oi, grupo!" && m.name === "Teste Ana"), "mensagem chegou para o grupo");
+let anaEdita = false;
+try { await ana.call("groupSave", { id: gid2, name: "x", members: [] }); } catch (e) { anaEdita = e.status === 403; }
+ok(anaEdita, "membro do grupo sem permissão não edita o grupo");
+await coord.call("groupSave", { id: gid2, name: "Teste Professores", members: [ana.id, bia.id] });
+ok((await bia.call("groupsMine")).some((g) => g.id === gid2), "Bia foi adicionada e passou a ver o grupo");
+
+// senha nova (Diretoria)
+const { password: nova } = await coord.call("resetPassword", { accountId: bia.id });
+const relog = await device("x").call("login", { email: bia.email, password: nova });
+ok(relog.me.nickname === "Teste Bia", "Diretoria gerou senha nova e a Bia entrou com ela");
+
+// limpeza (só Diretoria, com palavra)
+let anaLimpa = false;
+try { await ana.call("cleanupChallenge"); } catch (e) { anaLimpa = e.status === 403; }
+ok(anaLimpa, "só a Diretoria pode limpar");
+const ch = await coord.call("cleanupChallenge");
+let errada = false;
+try { await coord.call("cleanupRun", { challengeId: ch.id, word: "ERRADA", categories: ["posts"] }); } catch (e) { errada = e.status === 400; }
+ok(errada, `palavra errada não apaga (a certa era ${ch.word})`);
+await ana.call("create", { col: "posts", data: { authorName: "Teste Ana", tag: "Testemunho", caption: "post de teste" } });
+const res = await coord.call("cleanupRun", { challengeId: ch.id, word: ch.word.toLowerCase(), categories: ["posts", "agenda"] });
+const feed = await ana.call("feed");
+const agenda = await ana.call("agenda");
+ok(res.posts >= 1 && feed.posts.length === 0, `limpeza apagou os posts (${res.posts})`);
+ok(agenda.events.length === 1 && agenda.events[0].data.href === "/sabado", "limpeza da agenda mantém a Classe de sábado");
 console.log("\nTUDO CERTO");

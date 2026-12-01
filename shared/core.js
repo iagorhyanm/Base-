@@ -19,25 +19,47 @@ const ANSWER_GRACE_MS = 600; // tolerância de rede para a resposta que chega no
 
 /** @typedef {{ id: string, col: string, device: string, ref: string, uniq: string|null, data: any, created: number, updated: number }} Doc */
 
-/** Coleções que os aparelhos acessam pelas operações genéricas (list/create/update/remove). */
+/**
+ * Permissões que uma tag pode dar. A Diretoria tem todas, mais "limpeza"
+ * (apagar dados de teste), que não pode ser dada a outras tags.
+ */
+export const PERMS = {
+  aoVivo: "Lançar momentos ao vivo (enquete, quiz, pergunta e aviso)",
+  envelope: "Conduzir o Envelope de oração",
+  root: "Criar quizzes e conduzir o Base Root",
+  notificar: "Enviar notificações para a Base",
+  grupos: "Criar grupos de conversa e adicionar membros",
+  membros: "Ver o painel de membros",
+  tags: "Dar tags aos membros e editar as tags",
+};
+export const ALL_PERMS = [...Object.keys(PERMS), "limpeza"];
+const DEFAULT_TAGS = [
+  { key: "diretoria", name: "Diretoria", color: "#C8F169", perms: ALL_PERMS, system: true, sort: 1 },
+  { key: "coordenador", name: "Coordenador", color: "#6CC4E8", perms: ["aoVivo", "envelope", "root", "grupos", "notificar", "membros"], system: false, sort: 2 },
+  { key: "professor", name: "Professor", color: "#F08A5D", perms: ["root", "grupos"], system: false, sort: 3 },
+];
+
+/** Só os dígitos do telefone, sem o 55 do Brasil na frente. */
+export const normPhone = (p) => String(p ?? "").replace(/\D/g, "").replace(/^55(?=\d{10,11}$)/, "");
+export const pgKey = (name) => String(name ?? "").trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ");
+const isEmail = (e) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e);
+
+/** Coleções que as contas acessam pelas operações genéricas (list/create/update/remove). */
 const COLS = {
   posts: { read: "all", create: "any", edit: "owner" },
   amens: { read: "all", create: "any", edit: "owner", uniq: true },
   comments: { read: "all", create: "any", edit: "owner" },
   saves: { read: "own", create: "any", edit: "owner", uniq: true },
   post_votes: { read: "all", create: "any", edit: "none", uniq: true },
-  events: { read: "all", create: "coord", edit: "coord" },
+  events: { read: "all", create: "perm:limpeza", edit: "perm:limpeza" },
   event_going: { read: "all", create: "any", edit: "owner", uniq: true },
   answers: { read: "answers", create: "any", edit: "owner", uniq: true },
   prayers: { read: "all", create: "any", edit: "owner", anonymous: true },
   prayer_praying: { read: "all", create: "any", edit: "owner", uniq: true },
-  pgs: { read: "all", create: "coord", edit: "coord" },
-  pg_polls: { read: "all", create: "coord", edit: "coord" },
-  pg_poll_votes: { read: "all", create: "any", edit: "owner", uniq: true },
-  pg_messages: { read: "all", create: "any", edit: "owner" },
+  stories: { read: "all", create: "perm:limpeza", edit: "perm:limpeza" },
   notifications: { read: "notifications", create: "any", edit: "none" },
   live_responses: { read: "all", create: "any", edit: "none", uniq: true },
-  root_quizzes: { read: "all", create: "coord", edit: "coord" },
+  root_quizzes: { read: "all", create: "perm:root", edit: "perm:root" },
 };
 
 export class ApiError extends Error {
@@ -101,15 +123,83 @@ const clip = (v, n) => String(v ?? "").slice(0, n);
 /**
  * Cria o núcleo sobre um "store" (MySQL ou localStorage).
  * @param {any} store
- * @param {{ coordPin?: string, now?: () => number }} opts
+ * @param {{
+ *   now?: () => number,
+ *   sha256: (s: string) => Promise<string>,
+ *   hashPassword: (pw: string) => Promise<string>,
+ *   verifyPassword: (pw: string, stored: string) => Promise<boolean>,
+ *   directorPhones?: string[],
+ *   firstIsDirector?: boolean,
+ *   vapidPublicKey?: string,
+ *   onNotification?: (doc: any) => void,
+ * }} opts
  */
-export function createCore(store, opts = {}) {
+export function createCore(store, opts) {
   const now = opts.now ?? (() => Date.now());
+  const directorPhones = (opts.directorPhones ?? []).map(normPhone).filter(Boolean);
 
   // ------------------------------------------------------------------ apoio
-  const isCoord = (ctx) => !!ctx.coord;
-  const needDevice = (ctx) => ctx.device || fail(401, "Aparelho não identificado.");
-  const needCoord = (ctx) => isCoord(ctx) || fail(403, "Só o coordenador pode fazer isso.");
+  const needDevice = (ctx) => ctx.device || fail(401, "Entre na sua conta.");
+  const can = (ctx, perm) => !!ctx.perms?.has(perm);
+  const needPerm = (ctx, ...perms) => perms.some((p) => can(ctx, p)) || fail(403, "Você não tem permissão para isso.");
+  const needRule = (ctx, rule) => {
+    if (rule?.startsWith("perm:")) return needPerm(ctx, rule.slice(5));
+    if (rule !== "any") fail(403, "Não permitido.");
+  };
+
+  // Tags (com cache curto: são consultadas a cada pedido).
+  let tagCache = null;
+  async function allTags() {
+    if (tagCache && tagCache.at > now() - 5000) return tagCache.list;
+    const list = (await store.findDocs("tags", {})).sort((a, b) => (a.data.sort ?? 99) - (b.data.sort ?? 99));
+    tagCache = { at: now(), list };
+    return list;
+  }
+  async function permsOf(account) {
+    const tags = await allTags();
+    const mine = new Set(account.profile?.tags ?? []);
+    const perms = new Set();
+    for (const t of tags) if (mine.has(t.id)) (t.data.perms ?? []).forEach((p) => perms.add(p));
+    return perms;
+  }
+  const canEditGroup = (ctx, g) => !!ctx.device && (g.data.createdBy === ctx.device.id || can(ctx, "limpeza"));
+  const diretoriaTag = async () => (await allTags()).find((t) => t.data.key === "diretoria");
+
+  /** Dá a tag Diretoria ao telefone configurado (ou à primeira conta, no modo demo). */
+  async function applyDirector(acc) {
+    const dir = await diretoriaTag();
+    if (!dir) return acc;
+    const tags = acc.profile.tags ?? [];
+    let isDirector = directorPhones.includes(normPhone(acc.profile.phone));
+    if (!isDirector && opts.firstIsDirector) {
+      const all = await store.listDevices();
+      isDirector = !all.some((a) => a.id !== acc.id && (a.profile?.tags ?? []).includes(dir.id));
+    }
+    if (isDirector && !tags.includes(dir.id)) {
+      acc = { ...acc, profile: { ...acc.profile, tags: [...tags, dir.id] } };
+      await store.putDevice(acc);
+    }
+    return acc;
+  }
+
+  /** Descobre a conta e as permissões a partir do cabeçalho do aparelho. */
+  async function context(accountId, token) {
+    const ctx = { device: null, perms: new Set() };
+    if (!accountId || !token) return ctx;
+    const session = await store.getSession(await opts.sha256(String(token)));
+    if (!session || session.account !== accountId) return ctx;
+    const acc = await store.getDevice(accountId);
+    if (!acc) return ctx;
+    ctx.device = acc;
+    ctx.perms = await permsOf(acc);
+    return ctx;
+  }
+
+  async function newSession(acc) {
+    const token = crypto.randomUUID() + crypto.randomUUID();
+    await store.putSession({ hash: await opts.sha256(token), account: acc.id, created: now() });
+    return token;
+  }
 
   async function insert(col, device, ref, data, uniq = null) {
     const t = now();
@@ -121,6 +211,13 @@ export function createCore(store, opts = {}) {
       throw e;
     }
     await store.addChange([col]);
+    if (col === "notifications") {
+      try {
+        opts.onNotification?.(doc);
+      } catch {
+        /* o push é um extra: não atrapalha a gravação */
+      }
+    }
     return doc;
   }
 
@@ -160,49 +257,73 @@ export function createCore(store, opts = {}) {
   function publicDevice(d) {
     return { id: d.id, nickname: d.nickname, profile: d.profile ?? {}, created: d.created };
   }
+  async function publicMe(acc) {
+    const perms = [...(await permsOf(acc))];
+    const tags = (await allTags()).filter((t) => (acc.profile?.tags ?? []).includes(t.id)).map((t) => ({ id: t.id, name: t.data.name, color: t.data.color }));
+    return { ...publicDevice(acc), email: acc.email ?? null, perms, tags };
+  }
 
   const ops = {
-    /** Registra este aparelho (primeira abertura). */
-    async register(ctx, { id, keyHash, nickname, pg }) {
-      if (!/^[0-9a-f-]{36}$/i.test(id ?? "")) fail(400, "deviceId inválido.");
-      const name = clip(nickname, 30).trim();
-      if (!name) fail(400, "Escolha um apelido.");
-      const existing = await store.getDevice(id);
-      if (existing) {
-        if (existing.keyHash !== keyHash) fail(403, "Aparelho já registrado.");
-        return publicDevice(existing);
-      }
+    /** Cria a conta: nome, e-mail, senha, telefone, cidade, bairro e se é adventista ou visita. */
+    async signup(ctx, { name, email, password, phone, city, bairro, religion }) {
+      const n = clip(name, 60).trim();
+      const e = clip(email, 190).trim().toLowerCase();
+      if (n.length < 2) fail(400, "Escreva seu nome.");
+      if (!isEmail(e)) fail(400, "E-mail inválido.");
+      if (String(password ?? "").length < 6) fail(400, "A senha precisa ter pelo menos 6 caracteres.");
+      if (normPhone(phone).length < 10) fail(400, "Telefone inválido. Use DDD + número.");
+      if (!clip(city, 60).trim()) fail(400, "Escreva sua cidade.");
+      if (!clip(bairro, 60).trim()) fail(400, "Escreva seu bairro.");
+      if (!["adventista", "visita"].includes(religion)) fail(400, "Diga se você é adventista ou visita.");
+      if (await store.getDeviceByEmail(e)) fail(409, "Já existe uma conta com esse e-mail. Entre com ela.");
       const t = now();
       const colors = ["#C8F169", "#9FD4B0", "#E6C99A", "#F2EAD9", "#BFC9BC"];
-      const dev = {
-        id, keyHash, nickname: name, created: t, lastSeen: t,
+      let acc = {
+        id: crypto.randomUUID(), keyHash: "", nickname: n, email: e, passHash: await opts.hashPassword(String(password)), created: t, lastSeen: t,
         profile: {
-          pg: clip(pg, 40), bio: "Jovem da Base.", avatarColor: colors[Math.floor(Math.random() * colors.length)],
+          phone: normPhone(phone), city: clip(city, 60).trim(), bairro: clip(bairro, 60).trim(), religion,
+          pg: "", bio: "Jovem da Base.", avatarColor: colors[Math.floor(Math.random() * colors.length)], tags: [],
           lessonDays: 0, studyStreak: 0, saturdays: 0, prayers: 0, points: 0, invites: 0,
           verseMemorized: false, rootPodiums: 0, studyDone: [], storiesSeen: [], readNotifs: [],
         },
       };
-      await store.putDevice(dev);
-      return publicDevice(dev);
+      await store.putDevice(acc);
+      acc = await applyDirector(acc);
+      return { token: await newSession(acc), me: await publicMe(acc) };
+    },
+
+    /** Entra com e-mail e senha (em qualquer aparelho). */
+    async login(ctx, { email, password }) {
+      const acc = await store.getDeviceByEmail(clip(email, 190).trim().toLowerCase());
+      if (!acc || !acc.passHash || !(await opts.verifyPassword(String(password ?? ""), acc.passHash))) fail(401, "E-mail ou senha errados.");
+      const a2 = await applyDirector(acc);
+      return { token: await newSession(a2), me: await publicMe(a2) };
+    },
+
+    async logout(ctx, { token }) {
+      if (token) await store.deleteSession(await opts.sha256(String(token)));
+      return true;
     },
 
     async me(ctx) {
       const d = needDevice(ctx);
-      return publicDevice(d);
+      return publicMe(await applyDirector(d));
     },
 
     /** Atualiza o perfil. `set` troca campos; `inc` soma números. */
     async patchMe(ctx, { nickname, set = {}, inc = {} }) {
       const d = needDevice(ctx);
-      const allowed = ["pg", "bio", "avatarColor", "avatarUrl", "coverUrl", "lastCheckin", "verseMemorized", "studyDone", "storiesSeen", "readNotifs", "myStory", "lessonDays", "studyStreak", "prayers"];
+      const allowed = ["pg", "bio", "avatarColor", "avatarUrl", "coverUrl", "lastCheckin", "verseMemorized", "studyDone", "storiesSeen", "readNotifs", "myStory", "lessonDays", "studyStreak", "prayers", "city", "bairro", "religion", "installed", "phone"];
       const counters = ["lessonDays", "studyStreak", "saturdays", "prayers", "points", "invites"];
       const profile = { ...d.profile };
-      for (const [k, v] of Object.entries(set)) if (allowed.includes(k)) profile[k] = v;
+      for (const [k, v] of Object.entries(set)) if (allowed.includes(k)) profile[k] = typeof v === "string" ? clip(v, 300) : v;
+      if (set.phone !== undefined) profile.phone = normPhone(set.phone);
+      if (set.religion !== undefined && !["adventista", "visita"].includes(set.religion)) profile.religion = d.profile.religion;
       for (const [k, v] of Object.entries(inc)) if (counters.includes(k) && Number.isFinite(v) && Math.abs(v) <= 10) profile[k] = Math.max(0, (profile[k] ?? 0) + v);
-      const next = { ...d, profile, nickname: nickname !== undefined ? clip(nickname, 30).trim() || d.nickname : d.nickname };
+      const next = { ...d, profile, nickname: nickname !== undefined ? clip(nickname, 60).trim() || d.nickname : d.nickname };
       await store.putDevice(next);
       ctx.device = next;
-      return publicDevice(next);
+      return publicMe(await applyDirector(next));
     },
 
     async heartbeat(ctx) {
@@ -241,8 +362,7 @@ export function createCore(store, opts = {}) {
     async create(ctx, { col, ref = "", data = {} }) {
       const d = needDevice(ctx);
       const rule = COLS[col] ?? fail(404, "Coleção desconhecida.");
-      if (rule.create === "coord") needCoord(ctx);
-      if (rule.create !== "any" && rule.create !== "coord") fail(403, "Não permitido.");
+      needRule(ctx, rule.create);
       if (JSON.stringify(data).length > 20_000) fail(413, "Conteúdo grande demais.");
       const uniq = rule.uniq ? `${col}:${ref}:${d.id}` : null;
       const doc = await insert(col, d.id, clip(ref, 60), data, uniq);
@@ -255,7 +375,7 @@ export function createCore(store, opts = {}) {
       const rule = COLS[col] ?? fail(404, "Coleção desconhecida.");
       const doc = (await store.getDoc(id)) ?? fail(404, "Não encontrado.");
       if (doc.col !== col) fail(404, "Não encontrado.");
-      if (rule.edit === "coord") needCoord(ctx);
+      if (rule.edit?.startsWith("perm:")) needRule(ctx, rule.edit);
       else if (rule.edit === "owner") doc.device === d.id || fail(403, "Não é seu.");
       else fail(403, "Não permitido.");
       return view(await patch(doc, data), ctx);
@@ -266,7 +386,7 @@ export function createCore(store, opts = {}) {
       const rule = COLS[col] ?? fail(404, "Coleção desconhecida.");
       const doc = await store.getDoc(id);
       if (!doc || doc.col !== col) return true;
-      if (rule.edit === "coord") needCoord(ctx);
+      if (rule.edit?.startsWith("perm:")) needRule(ctx, rule.edit);
       else if (rule.edit === "owner") doc.device === d.id || fail(403, "Não é seu.");
       else fail(403, "Não permitido.");
       await store.deleteDoc(id);
@@ -284,7 +404,8 @@ export function createCore(store, opts = {}) {
         list(ctx, "amens", { refs }), list(ctx, "comments", { refs }), list(ctx, "post_votes", { refs }),
         list(ctx, "saves", { refs, device: ctx.device.id }),
       ]);
-      return { posts, amens, comments, votes, saves };
+      const stories = (await list(ctx, "stories", {})).sort((a, b) => (a.data.sort ?? 0) - (b.data.sort ?? 0));
+      return { posts, amens, comments, votes, saves, stories };
     },
 
     async agenda(ctx) {
@@ -300,23 +421,88 @@ export function createCore(store, opts = {}) {
       return { prayers, praying, draws };
     },
 
-    async pg(ctx, { pg }) {
-      needDevice(ctx);
-      const pgs = (await list(ctx, "pgs", {})).sort((a, b) => (a.data.sort ?? 0) - (b.data.sort ?? 0));
-      const cur = pgs.find((p) => p.data.name === pg) ?? pgs[0];
-      if (!cur) return { pgs, polls: [], votes: [], messages: [] };
-      const polls = await list(ctx, "pg_polls", { ref: cur.id });
-      const [votes, messages] = await Promise.all([
-        list(ctx, "pg_poll_votes", { refs: polls.map((p) => p.id) }),
-        list(ctx, "pg_messages", { ref: cur.id, limit: 200, order: "desc" }),
-      ]);
-      return { pgs, polls, votes, messages };
+    // ---------------------------------------------------------------- grupos de conversa
+
+    /** Grupos de que a conta faz parte. */
+    async groupsMine(ctx) {
+      const d = needDevice(ctx);
+      const groups = (await store.findDocs("groups", {})).filter((g) => (g.data.members ?? []).includes(d.id));
+      const out = [];
+      for (const g of groups) {
+        const [last] = await store.findDocs("group_messages", { ref: g.id, limit: 1, order: "desc" });
+        out.push({
+          id: g.id, name: g.data.name, members: g.data.members.length, createdBy: g.data.createdBy, canEdit: canEditGroup(ctx, g),
+          last: last ? { name: last.data.name, text: last.data.text, created: last.created } : null, created: g.created,
+        });
+      }
+      return out.sort((a, b) => (b.last?.created ?? b.created) - (a.last?.created ?? a.created));
     },
 
-    /** Lista pública de PGs (tela de boas-vindas, antes de o aparelho existir). */
-    async pgNames() {
-      const pgs = await store.findDocs("pgs", {});
-      return pgs.sort((a, b) => (a.data.sort ?? 0) - (b.data.sort ?? 0)).map((p) => p.data.name);
+    /** Um grupo com as mensagens e os membros (só para quem é do grupo). */
+    async group(ctx, { id }) {
+      const d = needDevice(ctx);
+      const g = await store.getDoc(id);
+      if (!g || g.col !== "groups" || !(g.data.members ?? []).includes(d.id)) fail(404, "Grupo não encontrado.");
+      const msgs = await store.findDocs("group_messages", { ref: g.id, limit: 200, order: "desc" });
+      const members = [];
+      for (const mid of g.data.members) {
+        const a = await store.getDevice(mid);
+        if (a) members.push({ id: a.id, name: a.nickname, avatarColor: a.profile?.avatarColor, avatarUrl: a.profile?.avatarUrl });
+      }
+      return {
+        id: g.id, name: g.data.name, createdBy: g.data.createdBy, canEdit: canEditGroup(ctx, g), members,
+        messages: msgs.reverse().map((m) => ({ id: m.id, device: m.device, mine: m.device === d.id, name: m.data.name, color: m.data.color, text: m.data.text, created: m.created })),
+      };
+    },
+
+    /** Cria um grupo e escolhe os membros (precisa da permissão "grupos"). */
+    async groupSave(ctx, { id, name, members }) {
+      const d = needDevice(ctx);
+      needPerm(ctx, "grupos");
+      const n = clip(name, 50).trim();
+      if (!n) fail(400, "Dê um nome ao grupo.");
+      const valid = new Set((await store.listDevices()).map((a) => a.id));
+      const list = [...new Set([...(members ?? []).filter((m) => valid.has(m)), d.id])];
+      if (id) {
+        const g = await store.getDoc(id);
+        if (!g || g.col !== "groups") fail(404, "Grupo não encontrado.");
+        if (!canEditGroup(ctx, g)) fail(403, "Só quem criou o grupo (ou a Diretoria) pode editar.");
+        const keep = [...new Set([...list.filter((m) => m !== d.id || g.data.createdBy === d.id || (g.data.members ?? []).includes(d.id)), g.data.createdBy])];
+        await patch(g, { name: n, members: keep });
+        return { id: g.id };
+      }
+      const g = await insert("groups", d.id, "", { name: n, members: list, createdBy: d.id });
+      return { id: g.id };
+    },
+
+    async groupDelete(ctx, { id }) {
+      needDevice(ctx);
+      const g = await store.getDoc(id);
+      if (!g || g.col !== "groups") return true;
+      if (!canEditGroup(ctx, g)) fail(403, "Só quem criou o grupo (ou a Diretoria) pode apagar.");
+      await store.deleteCol("group_messages", { onlyRef: g.id });
+      await store.deleteDoc(g.id);
+      await store.addChange(["groups", "group_messages"]);
+      return true;
+    },
+
+    async groupSend(ctx, { id, text }) {
+      const d = needDevice(ctx);
+      const g = await store.getDoc(id);
+      if (!g || g.col !== "groups" || !(g.data.members ?? []).includes(d.id)) fail(404, "Grupo não encontrado.");
+      const t = clip(text, 1000).trim();
+      if (!t) fail(400, "Escreva a mensagem.");
+      await insert("group_messages", d.id, g.id, { name: d.nickname, color: d.profile?.avatarColor ?? "#9FD4B0", text: t });
+      return true;
+    },
+
+    /** Lista de membros da Base para montar um grupo (nome, cidade, bairro). */
+    async memberDirectory(ctx) {
+      needPerm(ctx, "grupos");
+      return (await store.listDevices())
+        .filter((a) => a.email)
+        .map((a) => ({ id: a.id, name: a.nickname, city: a.profile?.city ?? "", bairro: a.profile?.bairro ?? "", pg: a.profile?.pg ?? "", avatarColor: a.profile?.avatarColor }))
+        .sort((x, y) => x.name.localeCompare(y.name, "pt-BR"));
     },
 
     async answers(ctx, { lesson }) {
@@ -352,14 +538,14 @@ export function createCore(store, opts = {}) {
         };
         const mine = ctx.device ? draws.find((d) => d.device === ctx.device.id) : null;
         if (mine) out.prayer.draw = await drawViewFull(mine, m);
-        if (isCoord(ctx)) out.prayer.list = letters.map((l) => ({ id: l.id, text: l.data.text, hidden: !!l.data.hidden }));
+        if (can(ctx, "envelope")) out.prayer.list = letters.map((l) => ({ id: l.id, text: l.data.text, hidden: !!l.data.hidden }));
       }
       return out;
     },
 
     async liveLaunch(ctx, { kind, question, options = [], correctIndex = 0, pinTop = true, showResults = true }) {
       const d = needDevice(ctx);
-      needCoord(ctx);
+      needPerm(ctx, kind === "oracao" ? "envelope" : "aoVivo");
       if (!["enquete", "quiz", "pergunta", "aviso", "oracao"].includes(kind)) fail(400, "Tipo inválido.");
       await endLive();
       const hasOpts = kind === "enquete" || kind === "quiz";
@@ -382,7 +568,7 @@ export function createCore(store, opts = {}) {
     },
 
     async liveEnd(ctx, { id }) {
-      needCoord(ctx);
+      needPerm(ctx, "aoVivo", "envelope");
       const m = await store.getDoc(id);
       if (m && m.col === "live_moments") await patch(m, { status: "ended", endedAt: now() });
       return true;
@@ -390,7 +576,7 @@ export function createCore(store, opts = {}) {
 
     /** Reabre um momento salvo (ex.: o envelope no sábado seguinte). */
     async liveReopen(ctx, { id }) {
-      needCoord(ctx);
+      needPerm(ctx, "aoVivo", "envelope");
       const m = (await store.getDoc(id)) ?? fail(404, "Momento não encontrado.");
       if (m.col !== "live_moments") fail(404, "Momento não encontrado.");
       await endLive(id);
@@ -399,7 +585,7 @@ export function createCore(store, opts = {}) {
     },
 
     async liveHistory(ctx) {
-      needCoord(ctx);
+      needPerm(ctx, "aoVivo", "envelope");
       const list = await store.findDocs("live_moments", { limit: 30, order: "desc" });
       return list.map((m) => ({ id: m.id, created: m.created, data: m.data }));
     },
@@ -417,7 +603,7 @@ export function createCore(store, opts = {}) {
     },
 
     async letterHide(ctx, { id, hidden }) {
-      needCoord(ctx);
+      needPerm(ctx, "envelope");
       const l = (await store.getDoc(id)) ?? fail(404, "Pedido não encontrado.");
       const m = await store.getDoc(l.ref);
       if (m?.data.phase !== "coleta") fail(409, "O sorteio já foi feito.");
@@ -427,7 +613,7 @@ export function createCore(store, opts = {}) {
 
     /** Próxima fase do envelope: coleta -> sorteio -> revelacao. */
     async prayerPhase(ctx, { momentId, phase }) {
-      needCoord(ctx);
+      needPerm(ctx, "envelope");
       const m = (await store.getDoc(momentId)) ?? fail(404, "Momento não encontrado.");
       if (m.data.kind !== "oracao") fail(400, "Não é um envelope.");
       if (phase === "sorteio") {
@@ -460,7 +646,7 @@ export function createCore(store, opts = {}) {
 
     async rootStart(ctx, { quizId }) {
       const d = needDevice(ctx);
-      needCoord(ctx);
+      needPerm(ctx, "root");
       const quiz = (await store.getDoc(quizId)) ?? fail(404, "Quiz não encontrado.");
       // Tira opções vazias e reajusta os índices das respostas certas.
       const questions = (quiz.data.questions ?? [])
@@ -489,6 +675,7 @@ export function createCore(store, opts = {}) {
       const game = await insert("root_games", d.id, quiz.id, {
         title: quiz.data.title || "Quiz da Base", code, status: "lobby", index: -1, questionStartedAt: null, questions,
       });
+      await insert("notifications", d.id, "", { who: "Base Root", text: `${game.data.title} começando no telão. Bora jogar!`, icon: "root", color: "#B49CF0", href: "/" });
       return { id: game.id, code };
     },
 
@@ -528,7 +715,7 @@ export function createCore(store, opts = {}) {
 
     /** Avança o jogo. lobby -> question -> result -> leaderboard -> question ... -> podium -> ended */
     async rootAdvance(ctx, { gameId }) {
-      needCoord(ctx);
+      needPerm(ctx, "root");
       let g = (await store.getDoc(gameId)) ?? fail(404, "Jogo não encontrado.");
       const s = g.data.status;
       const last = g.data.index >= g.data.questions.length - 1;
@@ -565,6 +752,185 @@ export function createCore(store, opts = {}) {
       const answers = await store.findDocs("root_answers", { ref: qid });
       if (answers.length >= players.length) await closeQuestion(await store.getDoc(g.id));
       return { locked: true };
+    },
+
+    // ---------------------------------------------------------------- direção: membros e tags
+
+    async tagsList(ctx) {
+      needDevice(ctx);
+      return (await allTags()).map((t) => ({ id: t.id, ...t.data }));
+    },
+
+    async members(ctx) {
+      needPerm(ctx, "membros", "tags");
+      const [accounts, subs, tags] = await Promise.all([store.listDevices(), store.findDocs("push_subs", {}), allTags()]);
+      const withPush = new Set(subs.map((s) => s.device));
+      const tagName = new Map(tags.map((t) => [t.id, t.data.name]));
+      return accounts
+        .filter((a) => a.email)
+        .map((a) => ({
+          id: a.id, name: a.nickname, email: a.email, phone: a.profile?.phone ?? "", city: a.profile?.city ?? "", bairro: a.profile?.bairro ?? "",
+          religion: a.profile?.religion ?? "", pg: a.profile?.pg ?? "", avatarColor: a.profile?.avatarColor, avatarUrl: a.profile?.avatarUrl,
+          tags: (a.profile?.tags ?? []).filter((id) => tagName.has(id)), push: withPush.has(a.id), installed: !!a.profile?.installed,
+          created: a.created, lastSeen: a.lastSeen,
+        }))
+        .sort((x, y) => x.name.localeCompare(y.name, "pt-BR"));
+    },
+
+    async setMemberTags(ctx, { accountId, tags }) {
+      needPerm(ctx, "tags");
+      const acc = (await store.getDevice(accountId)) ?? fail(404, "Membro não encontrado.");
+      const all = await allTags();
+      const valid = new Set(all.map((t) => t.id));
+      const dir = all.find((t) => t.data.key === "diretoria");
+      let next = [...new Set((tags ?? []).filter((t) => valid.has(t)))];
+      // Só a Diretoria dá ou tira a tag Diretoria.
+      if (dir && !can(ctx, "limpeza")) {
+        const had = (acc.profile?.tags ?? []).includes(dir.id);
+        next = next.filter((t) => t !== dir.id);
+        if (had) next.push(dir.id);
+      }
+      // O telefone da Diretoria não perde a tag.
+      if (dir && directorPhones.includes(normPhone(acc.profile?.phone)) && !next.includes(dir.id)) next.push(dir.id);
+      await store.putDevice({ ...acc, profile: { ...acc.profile, tags: next } });
+      await store.addChange(["members"]);
+      return true;
+    },
+
+    /** Diretoria: gera uma senha nova para quem esqueceu (desconecta os outros aparelhos dessa conta). */
+    async resetPassword(ctx, { accountId }) {
+      needPerm(ctx, "limpeza");
+      const acc = (await store.getDevice(accountId)) ?? fail(404, "Membro não encontrado.");
+      const abc = "abcdefghjkmnpqrstuvwxyz23456789";
+      let pw = "";
+      for (let i = 0; i < 8; i++) pw += abc[Math.floor(Math.random() * abc.length)];
+      await store.putDevice({ ...acc, passHash: await opts.hashPassword(pw) });
+      await store.deleteSessionsOf?.(acc.id);
+      return { password: pw };
+    },
+
+    async tagSave(ctx, { id, name, color, perms }) {
+      needPerm(ctx, "tags");
+      const n = clip(name, 30).trim();
+      if (!n) fail(400, "Dê um nome à tag.");
+      const ok = (perms ?? []).filter((p) => Object.keys(PERMS).includes(p));
+      if (id) {
+        const t = (await store.getDoc(id)) ?? fail(404, "Tag não encontrada.");
+        if (t.data.key === "diretoria") fail(403, "A tag Diretoria não pode ser editada.");
+        await patch(t, { name: n, color: clip(color, 20) || t.data.color, perms: ok });
+      } else {
+        await insert("tags", ctx.device.id, "", { key: null, name: n, color: clip(color, 20) || "#BFC9BC", perms: ok, system: false, sort: 50 + Math.floor(now() / 1000) % 1000 });
+      }
+      tagCache = null;
+      return (await allTags()).map((t) => ({ id: t.id, ...t.data }));
+    },
+
+    async tagDelete(ctx, { id }) {
+      needPerm(ctx, "tags");
+      const t = (await store.getDoc(id)) ?? fail(404, "Tag não encontrada.");
+      if (t.data.system) fail(403, "A tag Diretoria não pode ser apagada.");
+      await store.deleteDoc(id);
+      await store.addChange(["tags"]);
+      tagCache = null;
+      return true;
+    },
+
+    // ---------------------------------------------------------------- notificações (push)
+
+    async pushKey() {
+      return opts.vapidPublicKey ?? null;
+    },
+
+    async pushSubscribe(ctx, { subscription }) {
+      const d = needDevice(ctx);
+      const endpoint = String(subscription?.endpoint ?? "");
+      if (!endpoint.startsWith("https://") || !subscription?.keys?.p256dh || !subscription?.keys?.auth) fail(400, "Inscrição inválida.");
+      for (const old of await store.findDocs("push_subs", { uniqPrefix: `push:${endpoint}` })) await store.deleteDoc(old.id);
+      await insert("push_subs", d.id, "", { subscription }, `push:${endpoint}`.slice(0, 190));
+      return true;
+    },
+
+    async pushUnsubscribe(ctx, { endpoint }) {
+      needDevice(ctx);
+      for (const old of await store.findDocs("push_subs", { uniqPrefix: `push:${endpoint}` })) await store.deleteDoc(old.id);
+      return true;
+    },
+
+    /** Envia um aviso para todos (ou para quem tem uma tag). */
+    async broadcast(ctx, { title, text, tagId, href }) {
+      const d = needDevice(ctx);
+      needPerm(ctx, "notificar");
+      const t = clip(text, 300).trim();
+      if (!t) fail(400, "Escreva a mensagem.");
+      const who = clip(title, 60).trim() || "Base Jovem";
+      const link = clip(href, 120) || "/";
+      if (!tagId) {
+        await insert("notifications", d.id, "", { who, text: t, icon: "agenda", color: "#C8F169", href: link });
+        return { sent: "todos" };
+      }
+      const targets = (await store.listDevices()).filter((a) => (a.profile?.tags ?? []).includes(tagId));
+      for (const a of targets) await insert("notifications", d.id, a.id, { who, text: t, icon: "agenda", color: "#C8F169", href: link });
+      return { sent: targets.length };
+    },
+
+    // ---------------------------------------------------------------- limpeza (só Diretoria)
+
+    /** Gera a palavra que precisa ser digitada para confirmar a limpeza. */
+    async cleanupChallenge(ctx) {
+      const d = needDevice(ctx);
+      needPerm(ctx, "limpeza");
+      const words = ["GRACA", "SABADO", "MISSAO", "LOUVOR", "CAMINHO", "SEMENTE", "FAROL", "ALIANCA", "JORNADA", "COLHEITA"];
+      const word = `${words[Math.floor(Math.random() * words.length)]}${10 + Math.floor(Math.random() * 90)}`;
+      for (const old of await store.findDocs("cleanup_challenges", { device: d.id })) await store.deleteDoc(old.id);
+      const doc = await insert("cleanup_challenges", d.id, "", { word, expires: now() + 10 * 60_000 });
+      return { id: doc.id, word };
+    },
+
+    /** Apaga as categorias escolhidas. Exige a palavra de confirmação. */
+    async cleanupRun(ctx, { challengeId, word, categories }) {
+      const d = needDevice(ctx);
+      needPerm(ctx, "limpeza");
+      const ch = await store.getDoc(challengeId);
+      if (!ch || ch.col !== "cleanup_challenges" || ch.device !== d.id || ch.data.expires < now()) fail(409, "A palavra expirou. Gere outra.");
+      if (String(word ?? "").trim().toUpperCase() !== ch.data.word) fail(400, "A palavra não confere.");
+      await store.deleteDoc(ch.id);
+      const groups = {
+        posts: ["posts", "amens", "comments", "saves", "post_votes"],
+        stories: ["stories"],
+        agenda: ["events", "event_going"],
+        oracao: ["prayers", "prayer_praying"],
+        grupos: ["groups", "group_messages", "pgs", "pg_polls", "pg_poll_votes", "pg_messages"],
+        aoVivo: ["live_moments", "live_responses", "prayer_letters", "prayer_draws"],
+        root: ["root_quizzes", "root_games", "root_players", "root_answers"],
+        licao: ["answers"],
+        notificacoes: ["notifications"],
+      };
+      const done = {};
+      for (const cat of categories ?? []) {
+        if (cat === "contasTeste") {
+          let n = 0;
+          for (const a of await store.listDevices()) if (!a.email) { await store.deleteDevice(a.id); n++; }
+          done.contasTeste = n;
+          continue;
+        }
+        const cols = groups[cat];
+        if (!cols) continue;
+        let n = 0;
+        // A "Classe de sábado" fica: ela guarda quem vai à classe.
+        const keep = cat === "agenda" ? (await store.findDocs("events", {})).filter((e) => e.data.href === "/sabado").map((e) => e.id) : [];
+        for (const col of cols) {
+          if (col === "event_going") n += await store.deleteCol(col, { keepRefs: keep });
+          else n += await store.deleteCol(col, { keepIds: keep });
+        }
+        if (cat === "stories") {
+          for (const a of await store.listDevices()) {
+            if (a.profile?.myStory) await store.putDevice({ ...a, profile: { ...a.profile, myStory: null } });
+          }
+        }
+        await store.addChange(cols);
+        done[cat] = n;
+      }
+      return done;
     },
 
     // ---------------------------------------------------------------- tempo real
@@ -689,26 +1055,37 @@ export function createCore(store, opts = {}) {
 
   // ------------------------------------------------------------------ dados iniciais
 
+  /** Cria as tags padrão e os stories, se ainda não existirem. Roda toda vez que o servidor inicia. */
+  async function ensureBasics() {
+    const tags = await store.findDocs("tags", {});
+    for (const t of DEFAULT_TAGS) {
+      if (!tags.some((x) => x.data.key === t.key)) await insert("tags", "sistema", "", t);
+    }
+    tagCache = null;
+    const meta = await store.findDocs("meta", {});
+    if (!meta.some((m) => m.data.key === "stories")) {
+      for (const st of [
+        { sort: 1, label: "Base 21", ini: "B", bg: "#C8F169", title: "BASE 21", text: "Sábado, 9h, Escola Sabatina. Traz um amigo!", href: "/sabado" },
+        { sort: 2, label: "Lição", ini: "L", bg: "#9FD4B0", title: "LIÇÃO DA SEMANA", text: "Estude um pouquinho todo dia e chegue no sábado com tudo.", href: "/licao" },
+        { sort: 3, label: "Missão", ini: "M", bg: "#BFC9BC", title: "MISSÃO", text: "[Projeto missionário da Base]", href: "" },
+      ]) await insert("stories", "sistema", "", st);
+      await insert("meta", "sistema", "", { key: "stories" });
+    }
+  }
+
   async function ensureSeed() {
+    await ensureBasics();
     if ((await store.findDocs("events", { limit: 1 })).length) return false;
     const sys = "sistema";
-    const pg = async (name, sort, next, nextPlace) => insert("pgs", sys, "", { name, leader: "[NOME]", next, nextPlace, sort });
-    const norte = await pg("PG Norte", 1, "Quarta, 20h", "na casa da Ju · tema: [TEMA]");
-    await pg("PG Sul", 2, "[DIA], [HORA]", "[LOCAL]");
-    await pg("PG Leste", 3, "[DIA], [HORA]", "[LOCAL]");
-    await insert("pg_polls", sys, norte.id, { question: "Lanche de quarta: quem traz o quê?", options: ["Refri", "Salgado", "Bolo"] });
     const events = [
       { title: "Classe da Base Jovem", kind: "sabado", kindLabel: "Escola Sabatina", weekday: 6, time: "9h", place: "Comunidade 21 · [SALA DA BASE]", color: "#C8F169", href: "/sabado", sort: 1 },
-      { title: "PG Norte", kind: "pg", kindLabel: "PG", weekday: 3, time: "20h", place: "Casa da Ju · [BAIRRO]", color: "#9FD4B0", href: "/pg", sort: 2 },
-      { title: "Resenha + Futebol", kind: "evento", kindLabel: "Evento", weekday: 0, time: "16h", place: "[QUADRA]", color: "#E6C99A", href: "", sort: 3 },
-      { title: "Recepção do sábado", kind: "sabado", kindLabel: "Pôr do sol", weekday: 5, time: "18h", place: "[LOCAL]", color: "#F2EAD9", href: "", sort: 4 },
+      { title: "Recepção do sábado", kind: "sabado", kindLabel: "Pôr do sol", weekday: 5, time: "18h", place: "[LOCAL]", color: "#F2EAD9", href: "", sort: 2 },
     ];
     for (const e of events) await insert("events", sys, "", e);
     await insert("posts", sys, "", {
       authorName: "Base 21", authorIni: "B", avatarColor: "#C8F169", pg: "Oficial", tag: "Aviso", bg: "#1F3A2B",
       overlay: "SÁBADO É\nDIA DE BASE", caption: "Traz um amigo que ainda não conhece a Base. Tem lugar pra todo mundo.", audience: "Toda a Base",
     });
-    await insert("notifications", sys, "", { who: "Base Jovem", text: "Escola Sabatina sábado às 9h. Te vejo lá?", icon: "agenda", color: "#C8F169", href: "/sabado" });
     await insert("root_quizzes", sys, "", {
       title: "Quiz da lição [Nº]",
       questions: [
@@ -719,8 +1096,8 @@ export function createCore(store, opts = {}) {
     return true;
   }
 
-  return { ops, ensureSeed };
+  return { ops, ensureSeed, context };
+
 }
 
-/** Nomes das operações que só o coordenador usa (o servidor exige o PIN). */
-export const COORD_OPS = ["liveLaunch", "liveEnd", "liveReopen", "liveHistory", "letterHide", "prayerPhase", "rootStart", "rootAdvance"];
+

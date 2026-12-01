@@ -1,18 +1,9 @@
-import type { Story, User } from "../types";
-import { licao } from "./licao";
+import type { User } from "../types";
 
 /**
- * Dados fixos do app. A agenda, os PGs e os posts ficam no servidor;
- * os iniciais são criados por shared/core.js (ensureSeed).
+ * Valores fixos do app. Agenda, posts, stories e tags ficam no servidor;
+ * os iniciais são criados por shared/core.js (ensureSeed / ensureBasics).
  */
-
-/** Stories fixos do topo do feed. */
-export const STORIES: Omit<Story, "seen">[] = [
-  { id: "s-base", label: "Base 21", ini: "B", bg: "#C8F169", title: "BASE 21", text: "Sábado, 9h, Escola Sabatina. Traz um amigo!", href: "/sabado" },
-  { id: "s-licao", label: "Lição", ini: "L", bg: "#9FD4B0", title: `LIÇÃO ${licao.number}`, text: licao.title, href: "/licao" },
-  { id: "s-pgs", label: "PGs", ini: "PG", bg: "#E6C99A", title: "PGS", text: "Encontre o seu pequeno grupo e veja o próximo encontro.", href: "/pg" },
-  { id: "s-missao", label: "Missão", ini: "M", bg: "#BFC9BC", title: "MISSÃO", text: "[Projeto missionário da Base]" },
-];
 
 export const AVATAR_COLORS = ["#C8F169", "#9FD4B0", "#E6C99A", "#F2EAD9", "#BFC9BC"];
 
@@ -33,4 +24,11 @@ export const EMPTY_USER: User = {
   verseMemorized: false,
   quarterComplete: false,
   rootPodiums: 0,
+  email: "",
+  phone: "",
+  city: "",
+  bairro: "",
+  religion: "",
+  perms: [],
+  tags: [],
 };

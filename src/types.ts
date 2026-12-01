@@ -23,6 +23,15 @@ export interface User {
   verseMemorized: boolean;
   quarterComplete: boolean;
   rootPodiums: number;
+  email: string;
+  phone: string;
+  city: string;
+  bairro: string;
+  /** "adventista" ou "visita" */
+  religion: string;
+  /** Permissões que as tags da conta dão (ver PERMS em shared/core.js). */
+  perms: string[];
+  tags: { id: string; name: string; color: string }[];
 }
 
 export interface Comment {
@@ -136,24 +145,6 @@ export interface PGMessage {
   createdAt: number;
 }
 
-export interface PGPoll {
-  id: string;
-  question: string;
-  options: PollOption[];
-  myVote?: number;
-}
-
-export interface PG {
-  id: string;
-  name: string;
-  members: number;
-  leader: string;
-  next: string;
-  nextPlace: string;
-  messages: PGMessage[];
-  poll: PGPoll | null;
-}
-
 export type LiveKind = "enquete" | "quiz" | "pergunta" | "aviso" | "oracao";
 
 export interface LiveResponse {
@@ -250,8 +241,6 @@ export interface AppState {
   answers: StudyAnswer[];
   prayers: PrayerRequest[];
   prayersWeek: number;
-  pgs: string[];
-  pg: PG;
   live: LiveMoment | null;
   notifications: Notification[];
   stories: Story[];

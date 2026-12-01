@@ -3,29 +3,27 @@
  * roda o núcleo no próprio navegador (modo demo, uma máquina só).
  *
  * Também cuida de:
- *  - identidade do aparelho (deviceId + chave secreta, sem login);
- *  - PIN do coordenador;
+ *  - sessão da conta neste aparelho (entra com e-mail e senha);
  *  - relógio do servidor (diferença entre o relógio do aparelho e o do servidor);
  *  - avisos de mudança em tempo real.
  */
 // @ts-expect-error módulo JS compartilhado com o servidor
-import { createCore, COORD_OPS } from "../../shared/core.js";
+import { createCore } from "../../shared/core.js";
 import { createDemoStore, demoChannel, onDemoChange } from "./demo-store";
 
 const API_URL = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, "");
 export const MODE: "remote" | "demo" = API_URL ? "remote" : "demo";
-export const COORD_PIN = (import.meta.env.VITE_COORD_PIN as string | undefined) || "2121";
 
-// ---------------------------------------------------------------- identidade
+// ---------------------------------------------------------------- sessão
 
 /**
- * No servidor, o aparelho fica no localStorage (vale para todas as abas).
- * No modo demo, cada aba é um "aparelho" (sessionStorage), para dar para testar
- * dois jogadores com duas abas.
+ * No servidor, a sessão fica no localStorage (vale para todas as abas).
+ * No modo demo, cada aba tem a sua (sessionStorage), para dar para testar
+ * várias contas com várias abas.
  */
 const idStore: Storage = MODE === "demo" ? sessionStorage : localStorage;
-const ID_KEY = "base21:aparelho";
-type Identity = { id: string; key: string };
+const ID_KEY = "base21:sessao";
+type Identity = { id: string; token: string };
 
 export function getIdentity(): Identity | null {
   try {
@@ -34,10 +32,8 @@ export function getIdentity(): Identity | null {
     return null;
   }
 }
-function newIdentity(): Identity {
-  const ident = { id: crypto.randomUUID(), key: crypto.randomUUID() + crypto.randomUUID() };
+export function saveIdentity(ident: Identity) {
   idStore.setItem(ID_KEY, JSON.stringify(ident));
-  return ident;
 }
 export function forgetIdentity() {
   idStore.removeItem(ID_KEY);
@@ -47,17 +43,6 @@ async function sha256(s: string) {
   const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s));
   return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
-
-// ---------------------------------------------------------------- coordenador (PIN por aba)
-
-const PIN_KEY = "base21:pin";
-export const getPin = () => sessionStorage.getItem(PIN_KEY) || "";
-export function setPin(pin: string | null) {
-  if (pin) sessionStorage.setItem(PIN_KEY, pin);
-  else sessionStorage.removeItem(PIN_KEY);
-}
-/** Confere o PIN digitado. Não é segurança de verdade: só evita clique acidental. */
-export const checkPin = (pin: string) => pin === COORD_PIN;
 
 // ---------------------------------------------------------------- relógio do servidor
 
@@ -75,7 +60,22 @@ export const serverNow = () => Date.now() + offset;
 
 // ---------------------------------------------------------------- chamadas
 
-const demoCore = MODE === "demo" ? createCore(createDemoStore()) : null;
+/** Modo demo: senha com sal + SHA-256 (só para testar numa máquina; o servidor usa scrypt). */
+const demoCore =
+  MODE === "demo"
+    ? createCore(createDemoStore(), {
+        sha256,
+        hashPassword: async (pw: string) => {
+          const salt = crypto.randomUUID();
+          return ["demo", salt, await sha256(salt + pw)].join("$");
+        },
+        verifyPassword: async (pw: string, stored: string) => {
+          const [, salt, h] = String(stored).split("$");
+          return (await sha256(salt + pw)) === h;
+        },
+        firstIsDirector: true,
+      })
+    : null;
 let seeded: Promise<unknown> | null = null;
 
 export class CallError extends Error {
@@ -88,22 +88,10 @@ export class CallError extends Error {
 
 export async function call<T = unknown>(op: string, args: Record<string, unknown> = {}): Promise<T> {
   const ident = getIdentity();
-  if (op === "register") {
-    const me = ident ?? newIdentity();
-    args = { ...args, id: me.id, key: me.key };
-  }
   if (MODE === "demo") {
     seeded ??= demoCore.ensureSeed();
     await seeded;
-    const store = createDemoStore();
-    const ctx: { device: unknown; coord: boolean } = { device: null, coord: getPin() === COORD_PIN };
-    const id = getIdentity();
-    if (id) {
-      const dev = await store.getDevice(id.id);
-      if (dev && dev.keyHash === (await sha256(id.key))) ctx.device = dev;
-    }
-    if (op === "register") args = { ...args, keyHash: await sha256(String(args.key)) };
-    if (COORD_OPS.includes(op) && !ctx.coord) throw new CallError(403, "PIN do coordenador inválido.");
+    const ctx = await demoCore.context(ident?.id, ident?.token);
     try {
       return (await demoCore.ops[op](ctx, args)) as T;
     } catch (e) {
@@ -118,8 +106,7 @@ export async function call<T = unknown>(op: string, args: Record<string, unknown
       method: "POST",
       headers: {
         "content-type": "application/json",
-        ...(ident || op === "register" ? { "x-device-id": getIdentity()!.id, "x-device-key": getIdentity()!.key } : {}),
-        ...(getPin() ? { "x-coord-pin": getPin() } : {}),
+        ...(ident ? { "x-device-id": ident.id, "x-device-key": ident.token } : {}),
       },
       body: JSON.stringify(args),
     });
@@ -139,7 +126,7 @@ export async function uploadImage(dataUrl: string): Promise<string> {
   const ident = getIdentity()!;
   const res = await fetch(`${API_URL}/api/files`, {
     method: "POST",
-    headers: { "content-type": blob.type || "image/jpeg", "x-device-id": ident.id, "x-device-key": ident.key },
+    headers: { "content-type": blob.type || "image/jpeg", "x-device-id": ident.id, "x-device-key": ident.token },
     body: blob,
   });
   const json = await res.json().catch(() => ({}));

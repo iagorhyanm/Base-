@@ -1,12 +1,10 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { Camera, ChevronRight, HandHeart, Pencil, Radio, Trophy } from "lucide-react";
-import { setCoordinator, updateProfile, useAppState, useCoordinator } from "../data/store";
+import { Camera, ChevronRight, HandHeart, LayoutDashboard, LogOut, Pencil, Radio, Trophy, Users } from "lucide-react";
+import { logout, updateProfile, useAppState, useCoordinator } from "../data/store";
 import { AVATAR_COLORS } from "../data/seed";
 import { Avatar } from "../components/Avatar";
 import { Modal } from "../components/Modal";
-import { Switch } from "../components/Switch";
-import { PinDialog } from "../components/PinDialog";
 import { attempt, toast } from "../components/Toast";
 import { initials, resizeImage } from "../utils";
 
@@ -18,7 +16,6 @@ export default function Perfil() {
   const u = s.user;
   const [aba, setAba] = useState<(typeof ABAS)[number]>("Posts");
   const [editing, setEditing] = useState(false);
-  const [askPin, setAskPin] = useState(false);
 
   const stats = [
     { v: u.lessonDays, l: "dias de lição", c: "var(--lime)" },
@@ -49,7 +46,14 @@ export default function Perfil() {
           <Avatar ini={initials(u.name)} color={u.avatarColor} image={u.avatarImage} size={86} fontSize={30} />
         </div>
         <h1 className="title-l" style={{ marginTop: 10 }}>{u.name}</h1>
-        <div className="muted" style={{ fontSize: 13, marginTop: 2 }}>@{u.username}{u.pg ? ` · ${u.pg}` : ""}</div>
+        <div className="muted" style={{ fontSize: 13, marginTop: 2 }}>
+          {[u.bairro, u.city].filter(Boolean).join(", ")}{u.pg ? ` · ${u.pg}` : ""}
+        </div>
+        {u.tags.length > 0 && (
+          <div className="row" style={{ gap: 6, flexWrap: "wrap", marginTop: 8 }}>
+            {u.tags.map((t) => <span key={t.id} className="tag" style={{ background: t.color, color: "var(--on-lime)" }}>{t.name}</span>)}
+          </div>
+        )}
         <p style={{ margin: "10px 0 0", fontSize: 14 }}>{u.bio}</p>
         {u.points > 0 && <span className="tag lime" style={{ display: "inline-block", marginTop: 10 }}>{u.points} pontos nos quizzes</span>}
 
@@ -124,33 +128,23 @@ export default function Perfil() {
           )}
         </div>
 
-        <h2 className="h2" style={{ margin: "20px 0 10px" }}>Configurações</h2>
+        <h2 className="h2" style={{ margin: "20px 0 10px" }}>Atalhos</h2>
         <div className="list-box">
-          <Switch checked={coord} onChange={(v) => { if (v) setAskPin(true); else { setCoordinator(false); toast("Modo coordenador desligado"); } }}>
-            <span style={{ display: "block" }}>Modo coordenador</span>
-            <span className="small muted">Libera o Painel Ao Vivo nesta aba</span>
-          </Switch>
-          {coord && (
-            <Link to="/ao-vivo" className="list-row" style={{ color: "var(--text)", textDecoration: "none", borderTop: "1px solid var(--line)" }}>
-              <span className="row"><Radio size={18} color="var(--live)" aria-hidden="true" /> Painel Ao Vivo</span>
-              <ChevronRight size={18} aria-hidden="true" />
-            </Link>
+          {coord && <Atalho to="/ao-vivo" icon={<Radio size={18} color="var(--live)" aria-hidden="true" />} label="Painel Ao Vivo" />}
+          {u.perms.includes("root") && <Atalho to="/root" icon={<Trophy size={18} color="#B49CF0" aria-hidden="true" />} label="Base Root (quizzes no telão)" />}
+          {u.perms.some((p) => ["membros", "tags", "notificar", "limpeza"].includes(p)) && (
+            <Atalho to="/direcao" icon={<LayoutDashboard size={18} color="var(--lime)" aria-hidden="true" />} label="Direção (membros, tags e notificações)" />
           )}
-          {coord && (
-            <Link to="/root" className="list-row" style={{ color: "var(--text)", textDecoration: "none", borderTop: "1px solid var(--line)" }}>
-              <span className="row"><Trophy size={18} color="#B49CF0" aria-hidden="true" /> Base Root (quizzes no telão)</span>
-              <ChevronRight size={18} aria-hidden="true" />
-            </Link>
-          )}
-          <Link to="/oracao" className="list-row" style={{ color: "var(--text)", textDecoration: "none", borderTop: "1px solid var(--line)" }}>
-            <span className="row"><HandHeart size={18} color="var(--sand)" aria-hidden="true" /> Mural de oração</span>
-            <ChevronRight size={18} aria-hidden="true" />
-          </Link>
+          <Atalho to="/grupos" icon={<Users size={18} color="var(--green)" aria-hidden="true" />} label="Grupos" />
+          <Atalho to="/oracao" icon={<HandHeart size={18} color="var(--sand)" aria-hidden="true" />} label="Mural de oração" />
+          <button type="button" className="list-row" style={{ width: "100%", border: 0, borderTop: "1px solid var(--line)", background: "transparent", color: "var(--sand)" }} onClick={() => confirm("Sair da sua conta neste aparelho?") && logout()}>
+            <span className="row"><LogOut size={18} aria-hidden="true" /> Sair da conta</span>
+          </button>
         </div>
+        <p className="small muted" style={{ marginTop: 12 }}>{u.email}</p>
       </div>
 
       {editing && <EditarPerfil onClose={() => setEditing(false)} />}
-      {askPin && <PinDialog onClose={() => setAskPin(false)} />}
     </main>
   );
 }
@@ -159,7 +153,10 @@ function EditarPerfil({ onClose }: { onClose: () => void }) {
   const s = useAppState();
   const u = s.user;
   const [saving, setSaving] = useState(false);
-  const [f, setF] = useState({ name: u.name, pg: u.pg, bio: u.bio, avatarColor: u.avatarColor, avatarImage: u.avatarImage, coverImage: u.coverImage });
+  const [f, setF] = useState({
+    name: u.name, pg: u.pg, bio: u.bio, avatarColor: u.avatarColor, avatarImage: u.avatarImage, coverImage: u.coverImage,
+    phone: u.phone, city: u.city, bairro: u.bairro, religion: u.religion,
+  });
 
   const pick = (field: "avatarImage" | "coverImage", max: number) => async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -214,14 +211,33 @@ function EditarPerfil({ onClose }: { onClose: () => void }) {
           </div>
         </fieldset>
         <div>
-          <label htmlFor="nome" className="label">Apelido</label>
+          <label htmlFor="nome" className="label">Nome</label>
           <input id="nome" className="field" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />
         </div>
         <div>
-          <label htmlFor="pg" className="label">PG</label>
-          <select id="pg" className="field" value={f.pg} onChange={(e) => setF({ ...f, pg: e.target.value })}>
-            {[...new Set([f.pg, ...s.pgs].filter(Boolean))].map((p) => <option key={p}>{p}</option>)}
+          <label htmlFor="tel" className="label">Telefone</label>
+          <input id="tel" className="field" type="tel" inputMode="tel" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} />
+        </div>
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
+          <div>
+            <label htmlFor="cidade" className="label">Cidade</label>
+            <input id="cidade" className="field" value={f.city} onChange={(e) => setF({ ...f, city: e.target.value })} />
+          </div>
+          <div>
+            <label htmlFor="bairro" className="label">Bairro</label>
+            <input id="bairro" className="field" value={f.bairro} onChange={(e) => setF({ ...f, bairro: e.target.value })} />
+          </div>
+        </div>
+        <div>
+          <label htmlFor="religiao" className="label">Igreja</label>
+          <select id="religiao" className="field" value={f.religion} onChange={(e) => setF({ ...f, religion: e.target.value })}>
+            <option value="adventista">Sou adventista</option>
+            <option value="visita">Não sou adventista (visita)</option>
           </select>
+        </div>
+        <div>
+          <label htmlFor="pg" className="label">Seu PG (opcional)</label>
+          <input id="pg" className="field" value={f.pg} maxLength={40} onChange={(e) => setF({ ...f, pg: e.target.value })} placeholder="Nome do seu pequeno grupo" />
         </div>
         <div>
           <label htmlFor="bio" className="label">Bio</label>
@@ -230,5 +246,14 @@ function EditarPerfil({ onClose }: { onClose: () => void }) {
         <button type="submit" className="cta" disabled={saving}>{saving ? "Salvando..." : "Salvar"}</button>
       </form>
     </Modal>
+  );
+}
+
+function Atalho({ to, icon, label }: { to: string; icon: React.ReactNode; label: string }) {
+  return (
+    <Link to={to} className="list-row" style={{ color: "var(--text)", textDecoration: "none" }}>
+      <span className="row">{icon} {label}</span>
+      <ChevronRight size={18} aria-hidden="true" />
+    </Link>
   );
 }
