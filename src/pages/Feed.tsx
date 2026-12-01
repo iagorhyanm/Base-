@@ -33,7 +33,7 @@ export default function Feed() {
 
   return (
     <main className="page with-nav">
-      <header className="row" style={{ justifyContent: "space-between", padding: "20px 20px 12px" }}>
+      <header className="row feed-head" style={{ justifyContent: "space-between", padding: "20px 20px 12px" }}>
         <h1 style={{ margin: 0 }}>
           <Logo height={24} />
         </h1>

@@ -30,6 +30,7 @@ import RootEntrar from "./pages/root/RootEntrar";
 import { RootConvite } from "./pages/root/RootConvite";
 import Pontos from "./pages/checkin/Pontos";
 import { Logo } from "./components/Logo";
+import { SideAside, SideNav } from "./components/SideNav";
 
 // Mapa e leitor de QR são pesados: só carregam quando a tela abre.
 const CheckinAdmin = lazy(() => import("./pages/checkin/CheckinAdmin"));
@@ -46,6 +47,18 @@ const COM_BARRA = ["/", "/agenda", "/licao", "/perfil"];
  */
 const mobileGate = () => isMobile() && MODE === "remote";
 
+/** true quando a tela bate com a media query (atualiza ao girar ou redimensionar). */
+function useMedia(q: string) {
+  const [ok, setOk] = useState(() => window.matchMedia(q).matches);
+  useEffect(() => {
+    const m = window.matchMedia(q);
+    const on = () => setOk(m.matches);
+    m.addEventListener("change", on);
+    return () => m.removeEventListener("change", on);
+  }, [q]);
+  return ok;
+}
+
 export default function App() {
   const { pathname, hash } = useLocation();
   const s = useAppState();
@@ -55,6 +68,9 @@ export default function App() {
   const isCheckinAdmin = pathname.startsWith("/checkin/admin") || pathname.startsWith("/checkin/exibir/") || pathname.startsWith("/checkin/imprimir/");
   const podeRoot = useCan("root");
   const podeCheckin = useCan("checkin");
+  // Tablet e computador: menu lateral; computador largo: coluna da direita.
+  const wide = useMedia("(min-width: 768px)");
+  const desk = useMedia("(min-width: 1360px)");
   const [notifOk, setNotifOk] = useState(() => !mobileGate() || notifPermission() === "granted");
 
   useEffect(() => {
@@ -118,7 +134,7 @@ export default function App() {
 
   if (s.needsOnboarding) {
     return (
-      <div className="app">
+      <div className="app entrada">
         <Entrar />
         <Toaster />
       </div>
@@ -179,7 +195,9 @@ export default function App() {
   }
 
   return (
-    <div className="app">
+    <div className="app com-menu">
+      {wide && <SideNav />}
+      {desk && <SideAside />}
       <Routes>
         <Route path="/checkin" element={<Suspense fallback={<Carregando />}><Checkin /></Suspense>} />
         <Route path="/pontos" element={<Pontos />} />
@@ -202,7 +220,7 @@ export default function App() {
         <Route path="/notificacoes" element={<Notificacoes />} />
         <Route path="*" element={<Feed />} />
       </Routes>
-      {COM_BARRA.includes(pathname) && <BottomNav />}
+      {!wide && COM_BARRA.includes(pathname) && <BottomNav />}
       <RootConvite />
       <Toaster />
     </div>

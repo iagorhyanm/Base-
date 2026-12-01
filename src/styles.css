@@ -57,8 +57,19 @@ body::before {
   background: var(--bg); z-index: 1000; pointer-events: none;
 }
 
+/*
+ * Tamanhos da tela. Celular: coluna única de 480 px.
+ * Tablet (768+): menu lateral só com ícones e coluna de 640 px.
+ * Computador (1100+): menu lateral com nomes; 1360+: coluna de resumo à direita.
+ * Os elementos fixos (barra de botão, avisos) seguem --col-left e --col.
+ */
+:root, .com-menu {
+  --side: 0px; --aside: 0px; --aside-gap: 0px; --col: 480px; --toast-b: calc(var(--nav-h) + 20px);
+  --col-left: calc(var(--side) + max(0px, (100vw - var(--side) - var(--col) - var(--aside) - var(--aside-gap)) / 2));
+}
+
 .app {
-  max-width: 480px;
+  max-width: var(--col);
   margin: 0 auto;
   min-height: 100dvh;
   padding-top: var(--topo);
@@ -121,8 +132,8 @@ body::before {
 .pill:disabled { opacity: 0.55; }
 
 .cta-bar {
-  position: fixed; bottom: 0; left: 50%; transform: translateX(-50%);
-  width: 100%; max-width: 480px; z-index: 20;
+  position: fixed; bottom: 0; left: var(--col-left);
+  width: min(100%, var(--col)); z-index: 20;
   padding: 12px 20px calc(16px + env(safe-area-inset-bottom));
   background: var(--bg); border-top: 1px solid var(--line);
 }
@@ -198,8 +209,8 @@ a.card.outline:hover { background: var(--surface); }
 
 /* ---------- barra inferior */
 .bottom-nav {
-  position: fixed; bottom: 0; left: 50%; transform: translateX(-50%);
-  width: 100%; max-width: 480px; z-index: 30;
+  position: fixed; bottom: 0; left: var(--col-left);
+  width: min(100%, var(--col)); z-index: 30;
   display: flex; justify-content: space-around; align-items: center;
   padding: 8px 12px calc(14px + env(safe-area-inset-bottom));
   background: var(--nav); border-top: 1px solid var(--line);
@@ -296,7 +307,7 @@ a.card.outline:hover { background: var(--surface); }
 
 /* ---------- toast */
 .toast {
-  position: fixed; left: 50%; bottom: calc(var(--nav-h) + 20px); transform: translateX(-50%); z-index: 70;
+  position: fixed; left: calc(var(--col-left) + min(100vw, var(--col)) / 2); bottom: var(--toast-b); transform: translateX(-50%); z-index: 70;
   background: var(--text); color: var(--on-lime); padding: 12px 18px; border-radius: 22px; font-weight: 700; font-size: 14px;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4); max-width: calc(100% - 40px); text-align: center;
 }
@@ -382,6 +393,82 @@ a.card.outline:hover { background: var(--surface); }
 .tile { transition: transform 0.15s, opacity 0.3s; }
 .tile:active { transform: scale(0.96); }
 .tile:disabled { opacity: 0.35; }
+
+/* ---------- aviso flutuante (Base Root) */
+.float-bar {
+  position: fixed; left: calc(var(--col-left) + 20px); bottom: calc(var(--nav-h) + 16px); width: calc(min(100vw, var(--col)) - 40px);
+  padding: 16px; border-radius: 20px; background: var(--surface); border: 1.5px solid var(--line); display: flex; align-items: center; gap: 12px;
+}
+
+/* ---------- menu lateral (tablet e computador) */
+.side-nav {
+  position: fixed; top: 0; bottom: 0; left: 0; width: var(--side); z-index: 30;
+  padding: calc(var(--topo) + 20px) 10px 20px; display: flex; flex-direction: column; gap: 14px;
+  background: var(--nav); border-right: 1px solid var(--line); overflow-y: auto; scrollbar-width: none;
+}
+.side-logo { display: block; height: 12px; color: var(--text); margin: 8px auto 10px; }
+.side-logo svg { margin: 0 auto; }
+.side-new, .side-logo, .side-list > * { flex-shrink: 0; }
+.side-new {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  height: 56px; border-radius: 18px; background: var(--lime); color: var(--on-lime); text-decoration: none; font-size: 0;
+}
+.side-new:hover { background: var(--lime-hover); color: var(--on-lime); }
+.side-list { display: flex; flex-direction: column; gap: 2px; }
+.side-lead { border-top: 1px solid var(--line); padding-top: 12px; }
+.side-title { display: none; }
+.side-item {
+  display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 8px 4px; border-radius: 14px;
+  color: var(--text-2); text-decoration: none; font-size: 10.5px; font-weight: 600; text-align: center;
+}
+.side-item:hover { color: var(--text); background: var(--surface); }
+.side-item.active { color: var(--lime); background: var(--surface); font-weight: 700; }
+.side-icon { position: relative; display: inline-flex; }
+.side-icon .dot { top: -2px; right: -3px; }
+.side-aside {
+  position: fixed; top: calc(var(--topo) + 24px); left: calc(var(--col-left) + var(--col) + var(--aside-gap)); width: var(--aside);
+  display: flex; flex-direction: column; gap: 14px;
+}
+.aside-card { display: flex; flex-direction: column; gap: 6px; padding: 18px; border-radius: 22px; background: var(--surface); }
+.aside-link { color: var(--text); text-decoration: none; border: 1.5px solid transparent; }
+.aside-link:hover { color: var(--text); border-color: var(--line); }
+
+@media (min-width: 768px) {
+  .com-menu { --side: 88px; --col: 640px; --toast-b: 28px; }
+  .app.com-menu { margin: 0 0 0 var(--col-left); border-left: 1px solid var(--line); border-right: 1px solid var(--line); }
+  body:has(.com-menu) { background: var(--bg); }
+  .com-menu .page.with-nav { padding-bottom: 40px; }
+  .com-menu .feed-head { display: none; }
+  .com-menu main:has(> .feed-head) { padding-top: calc(var(--topo) + 24px); }
+  .com-menu .float-bar { bottom: 24px; }
+  .com-menu .topbar, .com-menu .feed-head { padding-top: 28px; }
+  .modal-bg { align-items: center; padding: 24px; }
+  .modal { border-radius: 24px; border: 1px solid var(--line); max-width: 560px; padding-bottom: 24px; }
+  .story-view > div { max-width: 520px; }
+}
+@media (min-width: 1100px) {
+  .com-menu { --side: 248px; }
+  .side-nav { padding: calc(var(--topo) + 28px) 18px 24px; gap: 18px; }
+  .side-logo { height: 22px; margin: 4px 10px 10px; }
+  .side-logo svg { margin: 0; }
+  .side-new { flex-direction: row; gap: 8px; height: 50px; border-radius: 25px; font-size: 15px; font-weight: 800; }
+  .side-title { display: block; padding: 0 12px 6px; font-size: 11px; font-weight: 800; letter-spacing: 1px; text-transform: uppercase; color: var(--text-2); }
+  .side-item { flex-direction: row; gap: 14px; padding: 11px 12px; font-size: 15px; text-align: left; }
+}
+@media (min-width: 1360px) {
+  .com-menu { --aside: 300px; --aside-gap: 32px; }
+}
+
+/* Página inicial (sem conta) no tablet e no computador: marca de um lado, botões do outro. */
+@media (min-width: 900px) {
+  .app.entrada { max-width: 1080px; background: transparent; }
+  body:has(.app.entrada) { background: var(--bg); }
+  .app.entrada > main:not(.entrada-inicio) { max-width: 480px; margin: 0 auto; padding-top: 56px; }
+  .entrada-inicio { flex-direction: row !important; align-items: center; gap: 72px !important; padding: 0 48px !important; --logo-h: 104px; }
+  .entrada-marca { flex: 1.3 !important; gap: 28px !important; }
+  .entrada-marca p { font-size: 22px !important; max-width: 520px; }
+  .entrada-acoes { flex: 1; padding: 32px; border-radius: 28px; background: var(--surface); border: 1px solid var(--line); }
+}
 
 /* ---------- check-in */
 .qr-flip { animation: qrflip 0.5s ease; }

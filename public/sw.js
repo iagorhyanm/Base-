@@ -1,5 +1,5 @@
 // Service worker: páginas pela rede (com cópia offline), arquivos estáticos do cache e notificações push.
-const CACHE = "base21-v4";
+const CACHE = "base21-v5";
 
 // Notificação push que chega do servidor.
 self.addEventListener("push", (event) => {

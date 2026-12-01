@@ -12,16 +12,16 @@ export default function Entrar() {
   if (mode === "cadastro") return <Cadastro onBack={() => setMode("inicio")} onLogin={() => setMode("login")} />;
   if (mode === "login") return <Login onBack={() => setMode("inicio")} onSignup={() => setMode("cadastro")} />;
   return (
-    <main className="px" style={{ minHeight: "var(--tela)", display: "flex", flexDirection: "column", gap: 28, paddingTop: 48, paddingBottom: 36 }}>
-      <div style={{ flex: 1, display: "flex", flexDirection: "column", justifyContent: "center", gap: 16 }}>
+    <main className="px entrada-inicio" style={{ minHeight: "var(--tela)", display: "flex", flexDirection: "column", gap: 28, paddingTop: 48, paddingBottom: 36 }}>
+      <div className="entrada-marca" style={{ flex: 1, display: "flex", flexDirection: "column", justifyContent: "center", gap: 16 }}>
         <h1 style={{ margin: 0 }}>
-          <Logo height={56} />
+          <Logo height="var(--logo-h, 56px)" />
         </h1>
         <p style={{ margin: 0, fontSize: 19, color: "var(--text-3)", lineHeight: 1.45 }}>
           A classe de jovens da Escola Sabatina da Comunidade 21. Lição, sábado, oração e o que rola ao vivo na Base.
         </p>
       </div>
-      <div className="stack" style={{ gap: 12 }}>
+      <div className="stack entrada-acoes" style={{ gap: 12 }}>
         <button type="button" className="cta" onClick={() => setMode("cadastro")}>Criar conta</button>
         <button type="button" className="pill outline" style={{ minHeight: 52 }} onClick={() => setMode("login")}>Já tenho conta</button>
       </div>

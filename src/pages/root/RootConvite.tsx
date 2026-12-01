@@ -56,7 +56,7 @@ export function RootConvite() {
 
   if (bar) {
     return (
-      <div role="status" style={{ position: "fixed", left: "50%", transform: "translateX(-50%)", bottom: "calc(var(--nav-h) + 16px)", width: "calc(100% - 40px)", maxWidth: 440, zIndex: 40, padding: 16, borderRadius: 20, background: "var(--surface)", border: "1.5px solid var(--line)", display: "flex", alignItems: "center", gap: 12 }}>
+      <div role="status" className="float-bar" style={{ zIndex: 40, padding: 16, borderRadius: 20, background: "var(--surface)", border: "1.5px solid var(--line)", display: "flex", alignItems: "center", gap: 12 }}>
         <span className="grow" style={{ fontSize: 14, lineHeight: 1.4 }}>
           {isPlaying ? "Você está no Base Root." : "Base Root no telão. Se mudar de ideia, dá pra entrar antes da próxima pergunta."}
         </span>
