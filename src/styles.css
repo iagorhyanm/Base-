@@ -383,7 +383,26 @@ a.card.outline:hover { background: var(--surface); }
 .tile:active { transform: scale(0.96); }
 .tile:disabled { opacity: 0.35; }
 
+/* ---------- check-in */
+.qr-flip { animation: qrflip 0.5s ease; }
+@keyframes qrflip { from { transform: rotateY(90deg); } to { transform: none; } }
+.scanline { position: absolute; left: 10px; right: 10px; height: 3px; border-radius: 2px; background: var(--lime); box-shadow: 0 0 16px 4px rgba(200, 241, 105, 0.55); animation: scan 2.2s ease-in-out infinite; }
+@keyframes scan { 0%, 100% { top: 8%; } 50% { top: 88%; } }
+.ping { animation: ping 1.4s ease-out infinite; }
+@keyframes ping { from { transform: scale(0.4); opacity: 0.9; } to { transform: scale(2.2); opacity: 0; } }
+.fill-bar { animation: fill 2.4s ease-in-out both; }
+@keyframes fill { from { width: 0; } to { width: 95%; } }
+.scan-frame { position: absolute; inset: 14%; border-radius: 18px;
+  background:
+    linear-gradient(var(--lime), var(--lime)) top left / 34px 5px no-repeat, linear-gradient(var(--lime), var(--lime)) top left / 5px 34px no-repeat,
+    linear-gradient(var(--lime), var(--lime)) top right / 34px 5px no-repeat, linear-gradient(var(--lime), var(--lime)) top right / 5px 34px no-repeat,
+    linear-gradient(var(--lime), var(--lime)) bottom left / 34px 5px no-repeat, linear-gradient(var(--lime), var(--lime)) bottom left / 5px 34px no-repeat,
+    linear-gradient(var(--lime), var(--lime)) bottom right / 34px 5px no-repeat, linear-gradient(var(--lime), var(--lime)) bottom right / 5px 34px no-repeat; }
+.confete { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 5; }
+.confete i { position: absolute; top: -16px; width: 8px; height: 13px; border-radius: 2px; animation: confete 1.8s ease-in forwards; }
+@keyframes confete { to { top: 105%; opacity: 0.2; } }
+
 @media (prefers-reduced-motion: reduce) {
   * { animation: none !important; transition: none !important; }
-  .confetti, .sparks { display: none !important; }
+  .confetti, .sparks, .confete, .scanline { display: none !important; }
 }

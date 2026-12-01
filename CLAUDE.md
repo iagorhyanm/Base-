@@ -10,6 +10,7 @@ App da classe de jovens da Escola Sabatina da Comunidade 21. Vite + React + Type
 - Contas com e-mail e senha (scrypt no servidor), sessão por aparelho. Diretoria pelo telefone em `DIRECTOR_PHONES`.
 - Acessos por tags (`PERMS` em `shared/core.js`); a Diretoria edita no dashboard `/direcao`. Não existe mais PIN.
 - No celular: instalar o app e ativar notificações são obrigatórios (`src/pages/entrada/Gates.tsx`). Push com VAPID (`web-push`).
+- Check-in: QR assinado com HMAC (`CHECKIN_SECRET` no servidor; demo usa "base21-demo"), janela de 30 s, distância e horário conferidos em `checkinDo`. Pontos só no `points_ledger` (via `addPoints`).
 - Teste do servidor: `API=... node scripts/teste-servidor.mjs` (servidor com `DIRECTOR_PHONES=94900000000`).
 
 ## Hospedagem
@@ -18,7 +19,7 @@ App da classe de jovens da Escola Sabatina da Comunidade 21. Vite + React + Type
 - Não usar a Vercel para sites novos. O BibleRats (repositório bd-) continua na Vercel só até ser migrado.
 - Não usar Supabase em apps novos.
 - O PocketBase gerenciado da Hostinger não serve para tempo real (o realtime responde "Invalid realtime client") nem roda código próprio. Por isso o Base tem servidor Node próprio.
-- App: `base.bylab21.com` (Vite, saída `dist`, variável `VITE_API_URL`). Servidor: `api-base.bylab21.com` (Node, entrada `server/index.js`, variáveis `DB_*`, `DIRECTOR_PHONES`, `VAPID_*`, `ALLOWED_ORIGINS`). Cada push na `main` publica os dois.
+- App: `base.bylab21.com` (Vite, saída `dist`, variável `VITE_API_URL`). Servidor: `api-base.bylab21.com` (Node, entrada `server/index.js`, variáveis `DB_*`, `DIRECTOR_PHONES`, `VAPID_*`, `ALLOWED_ORIGINS`, `CHECKIN_SECRET`). Cada push na `main` publica os dois.
 - Migrações em `server/migrations/` rodam sozinhas ao iniciar o servidor (idempotentes).
 - Senhas só nas variáveis da Hostinger, nunca no repositório.
 - Testes da sessão de nuvem: Node precisa de `NODE_USE_ENV_PROXY=1`; o Playwright precisa de `proxy: { server: HTTPS_PROXY, bypass: "localhost" }`.

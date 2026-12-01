@@ -18,7 +18,7 @@ src/                 app (Vite + React + TypeScript)
     store.ts         camada de dados das telas (as telas só usam isto)
     demo-store.ts    banco do modo demo (localStorage)
     licao.ts         conteúdo da lição (edite aqui)
-  pages/             telas; pages/root/ = Base Root
+  pages/             telas; pages/root/ = Base Root; pages/checkin/ = check-in e pontos
   components/envelope/  envelope 3D, raspadinha e painel do Envelope de oração
 shared/core.js       TODA a regra de negócio (pontuação, sorteio, permissões). Roda no servidor e no modo demo.
 server/
@@ -57,6 +57,7 @@ Veja `.env.example`.
 | Servidor | `DIRECTOR_PHONES` | Telefones (DDD + número) que recebem a tag Diretoria, separados por vírgula. |
 | Servidor | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | Chaves das notificações push (gere com `npx web-push generate-vapid-keys`). |
 | Servidor | `ALLOWED_ORIGINS` | Endereços do app que podem chamar o servidor. |
+| Servidor | `CHECKIN_SECRET` | Segredo que assina os QR Codes de check-in (texto aleatório longo). Se mudar, os QR impressos param de valer. |
 
 As variáveis `VITE_*` entram no app na hora do build: depois de mudar, publique de novo. A senha do banco fica só nas variáveis do servidor na Hostinger, nunca no repositório.
 
@@ -112,6 +113,21 @@ O coordenador lança **Envelope de oração** no Painel Ao Vivo e comanda as 3 f
 1. **Coleta:** cada jovem abre o envelope, escreve o pedido (anônimo) e escolhe se o nome é revelado no sábado seguinte. O painel mostra os pedidos **sem nome**, com "ocultar" para tirar algo inadequado.
 2. **Sorteio:** o servidor entrega a cada pessoa o pedido de outra, nunca o próprio. Os pedidos ocultados ficam de fora. O pedido recebido fica salvo em **Mural de oração › Meus pedidos de oração**.
 3. **Revelação (sábado seguinte):** no painel, em **Envelopes salvos**, toque em **Reabrir** e depois em **Liberar raspadinha pra todos**. Cada jovem raspa a área dourada para descobrir quem escreveu, ou vê a mensagem de anonimato. O painel mostra quantos já descobriram.
+
+## Check-in por QR Code e pontos
+
+**Liderança** (quem tem o acesso "Check-in": Professor, Coordenador e Diretoria), em **Perfil › Check-in (liderança)** ou `/checkin/admin`:
+
+1. **Novo QR Code:** nome, pontos, o local no mapa (arraste o pino ou use "Usar minha localização atual"), o raio, o dia e o horário. Opções: uma vez por pessoa, QR muda a cada 30 s, e pontos menores para quem chegar depois de um horário.
+2. **Gerar QR Code** abre a exibição em tela cheia (`/checkin/exibir/:id`) para o telão ou um celular na entrada. O QR troca a cada 30 s, então foto ou print enviado para quem não está lá não funciona. A tela mostra quantos já chegaram.
+3. **Versão pra imprimir** gera uma folha A4 com um QR fixo, que vale o período todo (a conferência de local e horário continua valendo).
+4. O relatório mostra quem fez check-in, as tentativas recusadas e exporta CSV.
+
+**Jovem:** o botão de QR no topo do feed (ou **Sábado › Fazer check-in**) abre a câmera. O app lê o QR, pega a localização só naquele momento e manda para o servidor, que confere a assinatura do QR, a janela de 30 s, o horário, se a pessoa já fez e a distância. O QR não leva pontos nem local, só um código assinado.
+
+**Pontos** (`/pontos`): todo ponto do app fica no livro de pontos (`points_ledger`): check-in, Base Root (pódio 150/120/100, os outros pela pontuação), lição da semana completa (+30) e acerto no quiz ao vivo (+10). A tela mostra o total do trimestre, a posição na Base e o histórico.
+
+**Testar no celular:** câmera e localização só funcionam em HTTPS (ou `localhost`). Teste no endereço publicado, ou rode `npm run dev -- --host` e abra por um túnel HTTPS (por exemplo `npx cloudflared tunnel --url http://localhost:5173`). No modo demo, a conferência roda no próprio navegador com um segredo de teste, e a tela mostra "modo demo".
 
 ## Onde editar o conteúdo da lição
 

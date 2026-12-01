@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { Route, Routes, useLocation } from "react-router-dom";
 import { BottomNav } from "./components/BottomNav";
 import { Toaster } from "./components/Toast";
@@ -28,6 +28,14 @@ import RootTelao from "./pages/root/RootTelao";
 import RootJogar from "./pages/root/RootJogar";
 import RootEntrar from "./pages/root/RootEntrar";
 import { RootConvite } from "./pages/root/RootConvite";
+import Pontos from "./pages/checkin/Pontos";
+
+// Mapa e leitor de QR são pesados: só carregam quando a tela abre.
+const CheckinAdmin = lazy(() => import("./pages/checkin/CheckinAdmin"));
+const CheckinExibir = lazy(() => import("./pages/checkin/CheckinExibir"));
+const CheckinImprimir = lazy(() => import("./pages/checkin/CheckinImprimir"));
+const Checkin = lazy(() => import("./pages/checkin/Checkin"));
+const Carregando = () => <p className="px muted" style={{ padding: 40 }}>Carregando...</p>;
 
 const COM_BARRA = ["/", "/agenda", "/licao", "/perfil"];
 
@@ -43,7 +51,9 @@ export default function App() {
   const isTelao = pathname === "/telao";
   const isRootTelao = pathname.startsWith("/root/telao/");
   const isRootAdmin = pathname === "/root" || pathname.startsWith("/root/criar") || pathname.startsWith("/root/editar");
+  const isCheckinAdmin = pathname.startsWith("/checkin/admin") || pathname.startsWith("/checkin/exibir/") || pathname.startsWith("/checkin/imprimir/");
   const podeRoot = useCan("root");
+  const podeCheckin = useCan("checkin");
   const [notifOk, setNotifOk] = useState(() => !mobileGate() || notifPermission() === "granted");
 
   useEffect(() => {
@@ -146,9 +156,34 @@ export default function App() {
     );
   }
 
+  if (isCheckinAdmin) {
+    return (
+      <>
+        {podeCheckin ? (
+          <Suspense fallback={<Carregando />}>
+            <Routes>
+              <Route path="/checkin/admin" element={<CheckinAdmin />} />
+              <Route path="/checkin/exibir/:id" element={<CheckinExibir />} />
+              <Route path="/checkin/imprimir/:id" element={<CheckinImprimir />} />
+            </Routes>
+          </Suspense>
+        ) : (
+          <main className="root-wide px stack" style={{ justifyContent: "center", alignItems: "center", textAlign: "center" }}>
+            <h1 className="title-l">Check-in</h1>
+            <p className="muted" style={{ margin: 0 }}>Criar QR Codes de check-in é com a liderança (Professor, Coordenador ou Diretoria).</p>
+            <a href="/" className="pill outline">Voltar pro feed</a>
+          </main>
+        )}
+        <Toaster />
+      </>
+    );
+  }
+
   return (
     <div className="app">
       <Routes>
+        <Route path="/checkin" element={<Suspense fallback={<Carregando />}><Checkin /></Suspense>} />
+        <Route path="/pontos" element={<Pontos />} />
         <Route path="/root/jogar/:gameId" element={<RootJogar />} />
         <Route path="/root/entrar" element={<RootEntrar />} />
         <Route path="/" element={<Feed />} />

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { Camera, ChevronRight, HandHeart, LayoutDashboard, LogOut, Pencil, Radio, Trophy, Users } from "lucide-react";
+import { Camera, ChevronRight, HandHeart, LayoutDashboard, LogOut, MapPin, Pencil, QrCode, Radio, Star, Trophy, Users } from "lucide-react";
 import { logout, updateProfile, useAppState, useCoordinator } from "../data/store";
 import { AVATAR_COLORS } from "../data/seed";
 import { Avatar } from "../components/Avatar";
@@ -130,6 +130,9 @@ export default function Perfil() {
 
         <h2 className="h2" style={{ margin: "20px 0 10px" }}>Atalhos</h2>
         <div className="list-box">
+          <Atalho to="/checkin" icon={<QrCode size={18} color="var(--lime)" aria-hidden="true" />} label="Check-in" />
+          <Atalho to="/pontos" icon={<Star size={18} color="var(--sand)" aria-hidden="true" />} label="Meus pontos" />
+          {u.perms.includes("checkin") && <Atalho to="/checkin/admin" icon={<MapPin size={18} color="var(--lime)" aria-hidden="true" />} label="Check-in (liderança): criar QR Codes" />}
           {coord && <Atalho to="/ao-vivo" icon={<Radio size={18} color="var(--live)" aria-hidden="true" />} label="Painel Ao Vivo" />}
           {u.perms.includes("root") && <Atalho to="/root" icon={<Trophy size={18} color="#B49CF0" aria-hidden="true" />} label="Base Root (quizzes no telão)" />}
           {u.perms.some((p) => ["membros", "tags", "notificar", "limpeza"].includes(p)) && (

@@ -411,6 +411,8 @@ const CATEGORIAS: { k: string; l: string; d: string }[] = [
   { k: "grupos", l: "Grupos e PGs", d: "Grupos de conversa, mensagens e os PGs de exemplo antigos" },
   { k: "aoVivo", l: "Momentos ao vivo", d: "Enquetes, quizzes, perguntas, avisos e envelopes de oração" },
   { k: "root", l: "Base Root", d: "Quizzes, jogos, jogadores e respostas" },
+  { k: "checkin", l: "Check-ins", d: "QR Codes de check-in e quem fez check-in" },
+  { k: "pontos", l: "Pontos", d: "O livro de pontos de todo mundo (zera os rankings)" },
   { k: "licao", l: "Respostas da lição", d: "O que cada um respondeu no estudo do dia" },
   { k: "notificacoes", l: "Notificações", d: "A lista do sininho de todo mundo" },
   { k: "contasTeste", l: "Contas de teste antigas", d: "Aparelhos da versão de teste, sem e-mail" },

@@ -175,7 +175,7 @@ export function useAppState() {
 
 // ---------------------------------------------------------------- busca por grupos
 
-type Group = "feed" | "agenda" | "prayers" | "answers" | "notifications" | "live" | "root" | "me" | "grupos";
+type Group = "feed" | "agenda" | "prayers" | "answers" | "notifications" | "live" | "root" | "me" | "grupos" | "checkin";
 const ALL: Group[] = ["feed", "agenda", "prayers", "answers", "notifications", "live", "root"];
 
 async function fetchGroup(g: Group) {
@@ -194,7 +194,8 @@ async function fetchGroup(g: Group) {
       break;
     }
     case "grupos":
-      // As telas de grupos buscam os próprios dados (ver onGroupsChange).
+    case "checkin":
+      // Essas telas buscam os próprios dados (ver onGroupsChange e onCheckinChange).
       break;
     case "answers":
       raw.answers = await call("answers", { lesson: licao.number });
@@ -222,6 +223,16 @@ const TOPIC_GROUPS: Record<string, Group[]> = {
   answers: ["answers"], notifications: ["notifications"],
   live_moments: ["live"], live_responses: ["live"], prayer_letters: ["live"], prayer_draws: ["live", "prayers"],
   root_games: ["root"], root_players: ["root"], root_answers: ["root"],
+  checkins: ["checkin"], checkin_codes: ["checkin"], points_ledger: ["checkin"],
+};
+
+/** Quem quer saber de check-ins e pontos (exibição do QR, relatório, meus pontos). */
+const checkinListeners = new Set<() => void>();
+export const onCheckinChange = (fn: () => void) => {
+  checkinListeners.add(fn);
+  return () => {
+    checkinListeners.delete(fn);
+  };
 };
 
 /** Quem quer saber de mudanças no Base Root (telão, celular no jogo). */
@@ -253,6 +264,7 @@ function refresh(groups: Group[], delay = 80) {
     pending.clear();
     if (gs.includes("root")) rootListeners.forEach((l) => l());
     if (gs.includes("grupos")) groupListeners.forEach((l) => l());
+    if (gs.includes("checkin")) checkinListeners.forEach((l) => l());
     await Promise.allSettled(gs.map(fetchGroup));
     emit();
   }, delay);
@@ -409,7 +421,7 @@ export function useOnlineCount() {
 
 // ---------------------------------------------------------------- permissões (pelas tags da conta)
 
-export type Perm = "aoVivo" | "envelope" | "root" | "notificar" | "grupos" | "membros" | "tags" | "limpeza";
+export type Perm = "aoVivo" | "envelope" | "root" | "notificar" | "grupos" | "checkin" | "membros" | "tags" | "limpeza";
 
 /** A conta pode fazer isso? (as permissões vêm das tags, definidas no dashboard da Direção) */
 export const can = (perm: Perm, s: AppState = state) => s.user.perms.includes(perm);

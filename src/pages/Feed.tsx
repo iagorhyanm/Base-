@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { Bell, MessageCircle, Radio } from "lucide-react";
+import { Bell, MessageCircle, QrCode, Radio } from "lucide-react";
 import { getFeed, markStorySeen, useAppState, useCoordinator } from "../data/store";
 import { licao } from "../data/licao";
 import { PostCard } from "../components/PostCard";
@@ -43,6 +43,9 @@ export default function Feed() {
               <Radio size={22} aria-hidden="true" />
             </Link>
           )}
+          <Link to="/checkin" className="icon-btn" aria-label="Fazer check-in">
+            <QrCode size={22} aria-hidden="true" />
+          </Link>
           <Link to="/notificacoes" className="icon-btn" aria-label={unread ? "Notificações, há novas" : "Notificações"}>
             <Bell size={22} aria-hidden="true" />
             {unread && <span className="dot" aria-hidden="true" />}

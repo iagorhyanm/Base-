@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import { QrCode } from "lucide-react";
-import { checkinClass, classGoingCount, inviteFriend, toggleClassGoing, useAppState } from "../data/store";
+import { classGoingCount, inviteFriend, toggleClassGoing, useAppState } from "../data/store";
 import { licao } from "../data/licao";
 import { BackButton } from "../components/BackButton";
 import { Avatar } from "../components/Avatar";
@@ -95,17 +95,14 @@ export default function Sabado() {
           <div className="grow">
             <div style={{ fontWeight: 700, fontSize: 14 }}>Presença na classe</div>
             <div className="small muted">
-              {s.user.saturdays} sábados seguidos. Leia o QR na sala e conte mais um.
+              {s.user.saturdays} {s.user.saturdays === 1 ? "sábado" : "sábados"} na classe. Leia o QR na sala e ganhe pontos.
             </div>
           </div>
-          <button
-            type="button"
-            className={`pill sm ${checkedToday ? "surface" : "lime"}`}
-            disabled={checkedToday}
-            onClick={() => attempt(async () => (await checkinClass()) && toast("Presença marcada! +1 sábado"))}
-          >
-            {checkedToday ? "Presente" : "Marcar presença"}
-          </button>
+          {checkedToday ? (
+            <span className="pill sm surface">Presente</span>
+          ) : (
+            <Link to="/checkin" className="pill sm lime">Fazer check-in</Link>
+          )}
         </div>
       </div>
 
