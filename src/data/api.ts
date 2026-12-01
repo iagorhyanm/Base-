@@ -190,6 +190,9 @@ export function onChanges(cb: (topics: string[]) => void) {
     } catch {
       /* segue */
     }
+    // O que mudou entre a primeira busca de dados e este ponto não chega pelo
+    // tempo real: atualiza tudo uma vez para não perder nada.
+    cb(["*"]);
     if (typeof EventSource === "undefined") return startPolling();
     const es = new EventSource(`${API_URL}/api/stream?after=${version}`);
     let opened = false;
