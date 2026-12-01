@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { onRootChange, rootCall, serverNow } from "../../data/store";
+import { Logo } from "../../components/Logo";
 
 export const ANS = ["#C8F169", "#F08A5D", "#6CC4E8", "#B49CF0"];
 export const LETTERS = ["A", "B", "C", "D"];
@@ -117,8 +118,8 @@ export function Letter({ i, size = 40, font = 20 }: { i: number; size?: number; 
 
 export function RootLogo({ size = 30 }: { size?: number }) {
   return (
-    <span style={{ fontFamily: "var(--font-title)", fontWeight: 900, fontSize: size, letterSpacing: -size / 30 }}>
-      BASE <span style={{ color: "var(--lime)" }}>ROOT</span>
+    <span className="row" style={{ display: "inline-flex", gap: size * 0.3, alignItems: "center", fontFamily: "var(--font-title)", fontWeight: 900, fontSize: size, letterSpacing: -size / 30, lineHeight: 1 }}>
+      <Logo height={size * 0.78} label="Base" /> <span style={{ color: "var(--lime)" }}>ROOT</span>
     </span>
   );
 }

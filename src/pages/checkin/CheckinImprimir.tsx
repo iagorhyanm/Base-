@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 import { callServer } from "../../data/store";
 import { type CheckinCode, qrDataUrl, resumoHorario } from "./common";
+import { Logo } from "../../components/Logo";
 
 /** Página A4 limpa, com o QR fixo (vale o período todo), o nome e os pontos. */
 export default function CheckinImprimir() {
@@ -30,7 +31,9 @@ export default function CheckinImprimir() {
         .print-page img { width: min(150mm, 90vw); height: auto; }
         @media print { .no-print { display: none !important; } .print-page { min-height: auto; padding: 0; } }
       `}</style>
-      <div style={{ fontFamily: "var(--font-title)", fontWeight: 900, fontSize: 28 }}>BASE <span style={{ color: "#5E8F1D" }}>21</span> · CHECK-IN</div>
+      <div className="row" style={{ gap: 14, alignItems: "center", fontFamily: "var(--font-title)", fontWeight: 900, fontSize: 26 }}>
+        <Logo height={30} color="#000" /> CHECK-IN
+      </div>
       <div style={{ fontFamily: "var(--font-title)", fontWeight: 900, fontSize: 44, lineHeight: 1 }}>{code.name.toUpperCase()}</div>
       <div style={{ fontSize: 22, fontWeight: 800 }}>+{code.points} pontos · só vale na {code.placeLabel}</div>
       <img src={img} alt="QR Code de check-in" />

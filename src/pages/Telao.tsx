@@ -1,5 +1,6 @@
 import { liveKindLabel, momentResults, useAppState } from "../data/store";
 import { LiveResults } from "../components/LiveResults";
+import { Logo } from "../components/Logo";
 
 /** Tela cheia para projetar na sala. Abra em /telao no computador do projetor. */
 export default function Telao() {
@@ -10,10 +11,7 @@ export default function Telao() {
   return (
     <main className="telao">
       <header className="row" style={{ justifyContent: "space-between" }}>
-        <div className="row" style={{ gap: 10, alignItems: "baseline" }}>
-          <span style={{ fontFamily: "var(--font-title)", fontWeight: 900, fontSize: "clamp(28px, 3vw, 48px)", letterSpacing: -1 }}>BASE</span>
-          <span style={{ fontFamily: "var(--font-title)", fontWeight: 700, fontSize: "clamp(14px, 1.4vw, 22px)", color: "var(--lime)" }}>21</span>
-        </div>
+        <Logo height="clamp(24px, 2.6vw, 42px)" />
         {live && (
           <span className="row" style={{ gap: 10, fontWeight: 900, letterSpacing: 1, fontSize: "clamp(14px, 1.4vw, 22px)" }}>
             <span className="live-dot" aria-hidden="true" style={{ width: 16, height: 16, borderRadius: 8 }} /> AO VIVO

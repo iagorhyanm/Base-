@@ -2,13 +2,9 @@ import { useEffect, useState } from "react";
 import { BellRing, Check, Copy, Download, MoreVertical, PlusSquare, Share } from "lucide-react";
 import { enablePush, getInstallPrompt, isAndroid, isInAppBrowser, isIOS, notifPermission } from "../../data/push";
 import { toast } from "../../components/Toast";
+import { Logo as BaseLogo } from "../../components/Logo";
 
-const Logo = () => (
-  <div className="row" style={{ gap: 8, alignItems: "baseline" }}>
-    <span style={{ fontFamily: "var(--font-title)", fontWeight: 900, fontSize: 44, letterSpacing: -2, lineHeight: 1 }}>BASE</span>
-    <span style={{ fontFamily: "var(--font-title)", fontWeight: 700, fontSize: 18, color: "var(--lime)" }}>21</span>
-  </div>
-);
+const Logo = () => <BaseLogo height={36} />;
 
 function Step({ n, children }: { n: number; children: React.ReactNode }) {
   return (

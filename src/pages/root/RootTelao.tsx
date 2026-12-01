@@ -4,6 +4,7 @@ import { Check } from "lucide-react";
 import { rootCall, useCan } from "../../data/store";
 import { toast } from "../../components/Toast";
 import { ANS, avatarColor, fmt, ini, Letter, POINTS_LABEL, RootLogo, Stage, useCountdown, useRootGame, type RootGame } from "./common";
+import { Logo } from "../../components/Logo";
 
 const big = { fontFamily: "var(--font-title)", fontWeight: 900 } as const;
 
@@ -90,7 +91,7 @@ function Lobby({ game, action }: { game: RootGame; action: React.ReactNode }) {
       <div className="row" style={{ justifyContent: "space-between", alignItems: "flex-start" }}>
         <div>
           <div style={{ fontSize: 16, fontWeight: 700, color: "var(--lime)", letterSpacing: 1, textTransform: "uppercase" }}>Ao vivo na Base · Escola Sabatina</div>
-          <h1 style={{ ...big, margin: "8px 0 0", fontSize: 96, lineHeight: 0.9, letterSpacing: -3 }}>BASE <span style={{ color: "var(--lime)" }}>ROOT</span></h1>
+          <h1 style={{ ...big, margin: "8px 0 0", fontSize: 96, lineHeight: 0.9, letterSpacing: -3, display: "flex", alignItems: "center", gap: 28 }}><Logo height={72} label="Base" /> <span style={{ color: "var(--lime)" }}>ROOT</span></h1>
           <div style={{ fontSize: 26, fontWeight: 700, marginTop: 14 }}>{game.title} · {game.total} {game.total === 1 ? "pergunta" : "perguntas"}</div>
         </div>
         <div style={{ width: 320, padding: 22, borderRadius: 24, background: "var(--text)", color: "var(--on-lime)" }}>

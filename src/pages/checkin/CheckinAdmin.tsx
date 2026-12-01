@@ -6,6 +6,7 @@ import { BackButton } from "../../components/BackButton";
 import { Switch } from "../../components/Switch";
 import { attempt, toast } from "../../components/Toast";
 import { MapPicker } from "./MapPicker";
+import { Logo } from "../../components/Logo";
 import {
   type Attempt, type CheckinCode, distanciaTexto, fromInputs, hora, LOCAL_PADRAO, RESULTADO, resumoHorario, STATUS, toDateInput, toTimeInput,
 } from "./common";
@@ -67,7 +68,7 @@ export default function CheckinAdmin() {
     <div className="root-wide" style={{ display: "flex", flexDirection: "column" }}>
       <header className="row" style={{ flexWrap: "wrap", gap: 16, padding: "16px 28px", borderBottom: "1px solid var(--line)" }}>
         <BackButton fallback="/perfil" />
-        <span style={{ fontFamily: "var(--font-title)", fontWeight: 900, fontSize: 24, letterSpacing: -0.5 }}>BASE <span style={{ fontSize: 12, color: "var(--lime)" }}>21</span></span>
+        <Logo height={20} />
         <span style={{ fontSize: 14, fontWeight: 700, color: "var(--text-2)" }}>Liderança · Check-in QR</span>
         <span className="grow" />
         <button type="button" className="pill lime" onClick={() => { setSel(null); setForm(novoForm()); }}>

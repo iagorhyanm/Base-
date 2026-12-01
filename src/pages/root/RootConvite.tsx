@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { rootCall, useAppState } from "../../data/store";
 import { toast } from "../../components/Toast";
+import { Logo } from "../../components/Logo";
 
 const KEY = "base21:root-assistindo";
 const PLAYING = "base21:root-jogando";
@@ -75,7 +76,7 @@ export function RootConvite() {
           <span className="live-dot" aria-hidden="true" />
           <span style={{ fontSize: 12, fontWeight: 900, letterSpacing: 1 }}>AO VIVO NA BASE · AGORA</span>
         </div>
-        <div style={{ fontFamily: "var(--font-title)", fontWeight: 900, fontSize: 52, lineHeight: 0.9, letterSpacing: -2 }}>BASE<br /><span style={{ color: "#3B6D11" }}>ROOT</span></div>
+        <div style={{ fontFamily: "var(--font-title)", fontWeight: 900, fontSize: 52, lineHeight: 0.9, letterSpacing: -2 }}><Logo height={40} label="Base" style={{ marginBottom: 8 }} /><span style={{ color: "#3B6D11" }}>ROOT</span></div>
         <div style={{ fontSize: 16, fontWeight: 600, lineHeight: 1.4 }}>{game.title} começando no telão.</div>
         <label htmlFor="apelido-root" style={{ fontSize: 12, fontWeight: 800, textTransform: "uppercase", letterSpacing: 0.5, color: "var(--mid)", marginTop: 4 }}>Seu nome no jogo</label>
         <input id="apelido-root" className="field paper" maxLength={20} value={name} onChange={(e) => setName(e.target.value)} style={{ height: 52, marginTop: -8, fontSize: 17, fontWeight: 700 }} />

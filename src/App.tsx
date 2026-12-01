@@ -29,6 +29,7 @@ import RootJogar from "./pages/root/RootJogar";
 import RootEntrar from "./pages/root/RootEntrar";
 import { RootConvite } from "./pages/root/RootConvite";
 import Pontos from "./pages/checkin/Pontos";
+import { Logo } from "./components/Logo";
 
 // Mapa e leitor de QR são pesados: só carregam quando a tela abre.
 const CheckinAdmin = lazy(() => import("./pages/checkin/CheckinAdmin"));
@@ -109,9 +110,7 @@ export default function App() {
   if (!s.ready) {
     return (
       <main className="app" style={{ display: "flex", alignItems: "center", justifyContent: "center" }} aria-busy="true">
-        <span style={{ fontFamily: "var(--font-title)", fontWeight: 900, fontSize: 40, letterSpacing: -1 }}>
-          BASE <span style={{ color: "var(--lime)", fontSize: 16 }}>21</span>
-        </span>
+        <Logo height={40} label="" />
         <span className="sr-only">Carregando</span>
       </main>
     );

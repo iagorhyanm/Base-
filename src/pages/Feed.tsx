@@ -7,6 +7,7 @@ import { PostCard } from "../components/PostCard";
 import { LiveCard } from "../components/LiveCard";
 import { StoryViewer } from "../components/StoryViewer";
 import { attempt } from "../components/Toast";
+import { Logo } from "../components/Logo";
 
 type OpenStory = { title: string; text: string; bg: string; href?: string };
 
@@ -33,9 +34,8 @@ export default function Feed() {
   return (
     <main className="page with-nav">
       <header className="row" style={{ justifyContent: "space-between", padding: "20px 20px 12px" }}>
-        <h1 className="row" style={{ margin: 0, gap: 6, alignItems: "baseline" }}>
-          <span style={{ fontFamily: "var(--font-title)", fontWeight: 900, fontSize: 30, letterSpacing: -1 }}>BASE</span>
-          <span style={{ fontFamily: "var(--font-title)", fontWeight: 700, fontSize: 13, color: "var(--lime)" }}>21</span>
+        <h1 style={{ margin: 0 }}>
+          <Logo height={24} />
         </h1>
         <div className="row" style={{ gap: 8 }}>
           {coord && (

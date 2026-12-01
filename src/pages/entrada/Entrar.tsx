@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Eye, EyeOff } from "lucide-react";
 import { login, signup, type SignupData } from "../../data/store";
 import { BackButtonPlain } from "./BackButtonPlain";
+import { Logo } from "../../components/Logo";
 
 type Mode = "inicio" | "cadastro" | "login";
 
@@ -13,10 +14,9 @@ export default function Entrar() {
   return (
     <main className="px" style={{ minHeight: "var(--tela)", display: "flex", flexDirection: "column", gap: 28, paddingTop: 48, paddingBottom: 36 }}>
       <div style={{ flex: 1, display: "flex", flexDirection: "column", justifyContent: "center", gap: 16 }}>
-        <div className="row" style={{ gap: 8, alignItems: "baseline" }}>
-          <span style={{ fontFamily: "var(--font-title)", fontWeight: 900, fontSize: 72, letterSpacing: -3, lineHeight: 0.9 }}>BASE</span>
-          <span style={{ fontFamily: "var(--font-title)", fontWeight: 700, fontSize: 24, color: "var(--lime)" }}>21</span>
-        </div>
+        <h1 style={{ margin: 0 }}>
+          <Logo height={56} />
+        </h1>
         <p style={{ margin: 0, fontSize: 19, color: "var(--text-3)", lineHeight: 1.45 }}>
           A classe de jovens da Escola Sabatina da Comunidade 21. Lição, sábado, oração e o que rola ao vivo na Base.
         </p>
