@@ -23,15 +23,22 @@ const env = process.env;
 const COORD_PIN = env.COORD_PIN || "2121";
 const ORIGINS = (env.ALLOWED_ORIGINS || "https://base.bylab21.com,http://localhost:5173,http://localhost:4173").split(",").map((s) => s.trim());
 
-const store = await createMysqlStore({
-  host: env.DB_HOST || "127.0.0.1",
-  port: Number(env.DB_PORT || 3306),
-  user: env.DB_USER,
-  password: env.DB_PASSWORD,
-  database: env.DB_NAME,
-});
-const core = createCore(store);
-await core.ensureSeed();
+// Sem "await" no topo: a Hostinger (LiteSpeed) carrega este arquivo com require().
+let store;
+let core;
+const ready = (async () => {
+  store = await createMysqlStore({
+    host: env.DB_HOST || "127.0.0.1",
+    port: Number(env.DB_PORT || 3306),
+    user: env.DB_USER,
+    password: env.DB_PASSWORD,
+    database: env.DB_NAME,
+  });
+  core = createCore(store);
+  await core.ensureSeed();
+  lastVersion = await store.latestVersion();
+})();
+ready.catch((e) => console.error("Falha ao abrir o banco:", e));
 
 const sha = (s) => createHash("sha256").update(String(s)).digest("hex");
 const keyCache = new Map(); // deviceId -> hash da chave (evita consultar o banco a cada pedido)
@@ -90,9 +97,9 @@ function readBody(req, limit) {
 // Cada processo consulta a tabela `changes` a cada 400 ms e avisa os aparelhos conectados.
 // Funciona mesmo que a Hostinger rode mais de um processo do servidor.
 const streams = new Set();
-let lastVersion = await store.latestVersion();
+let lastVersion = 0;
 setInterval(async () => {
-  if (!streams.size) return;
+  if (!streams.size || !store) return;
   try {
     const ch = await store.changesAfter(lastVersion);
     if (ch.version !== lastVersion) {
@@ -106,7 +113,7 @@ setInterval(async () => {
 setInterval(() => {
   for (const s of streams) s.res.write(`: ping ${Date.now()}\n\n`);
 }, 15_000);
-setInterval(() => store.trimChanges().catch(() => undefined), 3600_000);
+setInterval(() => store?.trimChanges().catch(() => undefined), 3600_000);
 
 function push(s, ch) {
   s.after = ch.version;
@@ -121,7 +128,11 @@ const server = createServer(async (req, res) => {
   const url = new URL(req.url, "http://x");
   const path = url.pathname.replace(/^\/api/, "") || "/";
   try {
-    if (path === "/health" || path === "/") return send(res, 200, { ok: true, now: Date.now() });
+    if (path === "/health" || path === "/") {
+      const db = await ready.then(() => true, () => false);
+      return send(res, db ? 200 : 503, { ok: db, now: Date.now() });
+    }
+    await ready;
 
     if (req.method === "POST" && path.startsWith("/rpc/")) {
       const op = path.slice(5);
