@@ -29,14 +29,15 @@ export const PERMS = {
   root: "Criar quizzes e conduzir o Base Root",
   notificar: "Enviar notificações para a Base",
   grupos: "Criar grupos de conversa e adicionar membros",
+  checkin: "Criar QR Codes de check-in e ver quem chegou",
   membros: "Ver o painel de membros",
   tags: "Dar tags aos membros e editar as tags",
 };
 export const ALL_PERMS = [...Object.keys(PERMS), "limpeza"];
 const DEFAULT_TAGS = [
   { key: "diretoria", name: "Diretoria", color: "#C8F169", perms: ALL_PERMS, system: true, sort: 1 },
-  { key: "coordenador", name: "Coordenador", color: "#6CC4E8", perms: ["aoVivo", "envelope", "root", "grupos", "notificar", "membros"], system: false, sort: 2 },
-  { key: "professor", name: "Professor", color: "#F08A5D", perms: ["root", "grupos"], system: false, sort: 3 },
+  { key: "coordenador", name: "Coordenador", color: "#6CC4E8", perms: ["aoVivo", "envelope", "root", "grupos", "checkin", "notificar", "membros"], system: false, sort: 2 },
+  { key: "professor", name: "Professor", color: "#F08A5D", perms: ["root", "grupos", "checkin"], system: false, sort: 3 },
 ];
 
 /** Só os dígitos do telefone, sem o 55 do Brasil na frente. */
@@ -159,9 +160,53 @@ export function createCore(store, opts) {
     const tags = await allTags();
     const mine = new Set(account.profile?.tags ?? []);
     const perms = new Set();
-    for (const t of tags) if (mine.has(t.id)) (t.data.perms ?? []).forEach((p) => perms.add(p));
+    for (const t of tags) {
+      if (!mine.has(t.id)) continue;
+      // A Diretoria sempre tem todas as permissões, inclusive as que surgirem depois.
+      (t.data.key === "diretoria" ? ALL_PERMS : t.data.perms ?? []).forEach((p) => perms.add(p));
+    }
     return perms;
   }
+
+  // ------------------------------------------------------------------ pontos (livro único)
+
+  /** Lança pontos no livro. Com `uniq`, o mesmo lançamento não entra duas vezes. */
+  async function addPoints(device, source, refId, points, label, uniq = null) {
+    if (!points) return null;
+    try {
+      return await insert("points_ledger", device, clip(refId, 60), { source, points: Math.round(points), label: clip(label, 80) }, uniq);
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 409) return null; // já lançado
+      throw e;
+    }
+  }
+
+  /** Início do trimestre (jan, abr, jul, out) no horário de Brasília. */
+  function quarterStart(t) {
+    const d = new Date(t - 3 * 3600_000);
+    const q = new Date(Date.UTC(d.getUTCFullYear(), Math.floor(d.getUTCMonth() / 3) * 3, 1));
+    return q.getTime() + 3 * 3600_000;
+  }
+  // ------------------------------------------------------------------ check-in: assinatura e local
+
+  const CHECKIN_WINDOW = 30_000;
+  /** Assinatura do QR (HMAC com o segredo que só o servidor conhece). */
+  const sign = async (codeId, win) => (await opts.hmac(`${codeId}:${win}`)).slice(0, 16);
+  function codeStatus(c) {
+    const t = now();
+    if (c.data.draft) return "rascunho";
+    if (t < c.data.startsAt) return "agendado";
+    if (t <= c.data.endsAt) return "no_ar";
+    return "encerrado";
+  }
+  /** Distância em metros entre dois pontos (fórmula de haversine). */
+  function haversine(lat1, lng1, lat2, lng2) {
+    const R = 6371000;
+    const rad = (x) => (x * Math.PI) / 180;
+    const a = Math.sin(rad(lat2 - lat1) / 2) ** 2 + Math.cos(rad(lat1)) * Math.cos(rad(lat2)) * Math.sin(rad(lng2 - lng1) / 2) ** 2;
+    return 2 * R * Math.asin(Math.sqrt(a));
+  }
+
   const canEditGroup = (ctx, g) => !!ctx.device && (g.data.createdBy === ctx.device.id || can(ctx, "limpeza"));
   const diretoriaTag = async () => (await allTags()).find((t) => t.data.key === "diretoria");
 
@@ -323,6 +368,17 @@ export function createCore(store, opts) {
       const next = { ...d, profile, nickname: nickname !== undefined ? clip(nickname, 60).trim() || d.nickname : d.nickname };
       await store.putDevice(next);
       ctx.device = next;
+      // Lição completa (os 6 dias da semana): +30 pontos, uma vez por lição.
+      if (Array.isArray(set.studyDone)) {
+        const byLesson = new Map();
+        for (const k of set.studyDone) {
+          const [lesson, day] = String(k).split(":");
+          if (lesson && day) byLesson.set(lesson, new Set([...(byLesson.get(lesson) ?? []), day]));
+        }
+        for (const [lesson, days] of byLesson) {
+          if (days.size >= 6) await addPoints(d.id, "licao", lesson, 30, `Lição ${lesson}: semana completa`, `pts:licao:${lesson}:${d.id}`);
+        }
+      }
       return publicMe(await applyDirector(next));
     },
 
@@ -904,6 +960,8 @@ export function createCore(store, opts) {
         root: ["root_quizzes", "root_games", "root_players", "root_answers"],
         licao: ["answers"],
         notificacoes: ["notifications"],
+        checkin: ["checkin_codes", "checkins"],
+        pontos: ["points_ledger"],
       };
       const done = {};
       for (const cat of categories ?? []) {
@@ -933,6 +991,186 @@ export function createCore(store, opts) {
       return done;
     },
 
+    // ---------------------------------------------------------------- check-in por QR Code
+
+    /** Liderança: cria ou edita um QR Code de check-in. */
+    async checkinCodeSave(ctx, input) {
+      const d = needDevice(ctx);
+      needPerm(ctx, "checkin");
+      const name = clip(input.name, 60).trim();
+      if (!name) fail(400, "Dê um nome ao check-in.");
+      const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : NaN);
+      const points = Math.round(num(input.points));
+      if (!(points > 0 && points <= 1000)) fail(400, "Pontos de 1 a 1000.");
+      const lat = num(input.lat), lng = num(input.lng);
+      if (!(Math.abs(lat) <= 90 && Math.abs(lng) <= 180)) fail(400, "Marque o local no mapa.");
+      const radius = Math.min(500, Math.max(50, Math.round(num(input.radius) || 150)));
+      const startsAt = num(input.startsAt), endsAt = num(input.endsAt);
+      if (!(startsAt > 0 && endsAt > startsAt)) fail(400, "O horário de fim precisa ser depois do início.");
+      const lateAfter = input.lateAfter ? num(input.lateAfter) : null;
+      if (lateAfter !== null && !(lateAfter > startsAt && lateAfter < endsAt)) fail(400, "O horário de atraso precisa ficar entre o início e o fim.");
+      const data = {
+        name, points, lat, lng, radius, placeLabel: clip(input.placeLabel, 80).trim() || "Comunidade 21",
+        startsAt, endsAt, oncePerPerson: input.oncePerPerson !== false, rotate: input.rotate !== false,
+        lateAfter, latePoints: lateAfter ? Math.max(1, Math.round(num(input.latePoints) || points / 2)) : null,
+        draft: !!input.draft,
+      };
+      if (input.id) {
+        const c = await store.getDoc(input.id);
+        if (!c || c.col !== "checkin_codes") fail(404, "QR Code não encontrado.");
+        await patch(c, data);
+        return { id: c.id };
+      }
+      const c = await insert("checkin_codes", d.id, "", { ...data, createdBy: d.id });
+      return { id: c.id };
+    },
+
+    async checkinCodeDelete(ctx, { id }) {
+      needPerm(ctx, "checkin");
+      const c = await store.getDoc(id);
+      if (!c || c.col !== "checkin_codes") return true;
+      await store.deleteDoc(c.id);
+      await store.addChange(["checkin_codes"]);
+      return true;
+    },
+
+    /** Liderança: lista de QR Codes com status e quantos check-ins. */
+    async checkinCodes(ctx) {
+      needPerm(ctx, "checkin");
+      const codes = await store.findDocs("checkin_codes", { order: "desc" });
+      const out = [];
+      for (const c of codes) {
+        const ok = (await store.findDocs("checkins", { ref: c.id })).filter((x) => x.data.result === "ok").length;
+        out.push({ id: c.id, ...c.data, status: codeStatus(c), count: ok, created: c.created });
+      }
+      return out;
+    },
+
+    /** Liderança: o código que vai no QR (muda a cada 30 s, ou fixo para imprimir). */
+    async checkinToken(ctx, { codeId, fixed }) {
+      needPerm(ctx, "checkin");
+      const c = await store.getDoc(codeId);
+      if (!c || c.col !== "checkin_codes") fail(404, "QR Code não encontrado.");
+      const t = now();
+      const rotate = c.data.rotate && !fixed;
+      const win = rotate ? String(Math.floor(t / CHECKIN_WINDOW)) : "F";
+      const token = `base21:checkin:${c.id}:${win}:${await sign(c.id, win)}`;
+      return {
+        token, rotate, status: codeStatus(c), serverNow: t,
+        nextAt: rotate ? (Math.floor(t / CHECKIN_WINDOW) + 1) * CHECKIN_WINDOW : null,
+        code: { id: c.id, ...c.data },
+      };
+    },
+
+    /** Jovem: faz o check-in. Toda a conferência acontece aqui (servidor). */
+    async checkinDo(ctx, { token, lat, lng, accuracy }) {
+      const d = needDevice(ctx);
+      const m = /^base21:checkin:([a-z0-9]{15}):(\d+|F):([0-9a-f]{16})$/.exec(String(token ?? "").trim());
+      if (!m) return { result: "invalido" };
+      const [, codeId, win, sig] = m;
+      const c = await store.getDoc(codeId);
+      const t = now();
+      if (!c || c.col !== "checkin_codes" || c.data.draft) return { result: "invalido" };
+      const record = (result, extra = {}) =>
+        insert("checkins", d.id, c.id, { nickname: d.nickname, result, points: 0, ...extra });
+      const base = { code: { name: c.data.name, placeLabel: c.data.placeLabel } };
+
+      // 1. assinatura e janela de 30 s (aceita a atual e a anterior)
+      const cur = Math.floor(t / CHECKIN_WINDOW);
+      const winOk = c.data.rotate ? win !== "F" && (Number(win) === cur || Number(win) === cur - 1) : win === "F";
+      if (!winOk || sig !== (await sign(c.id, win))) {
+        await record("qr_expirado");
+        return { ...base, result: "qr_expirado" };
+      }
+      // 2. horário
+      if (t < c.data.startsAt || t > c.data.endsAt) {
+        await record("fora_do_horario");
+        return { ...base, result: "fora_do_horario", startsAt: c.data.startsAt, endsAt: c.data.endsAt };
+      }
+      // 3. já fez
+      if (c.data.oncePerPerson) {
+        const first = (await store.findDocs("checkins", { ref: c.id, device: d.id })).find((x) => x.data.result === "ok");
+        if (first) {
+          await record("repetido");
+          return { ...base, result: "repetido", firstAt: first.created };
+        }
+      }
+      // 4. local
+      const la = Number(lat), lo = Number(lng), acc = Math.max(0, Number(accuracy) || 0);
+      if (!Number.isFinite(la) || !Number.isFinite(lo)) return { ...base, result: "sem_local" };
+      if (acc > 150) return { ...base, result: "impreciso", accuracy: Math.round(acc) };
+      const dist = haversine(la, lo, c.data.lat, c.data.lng);
+      if (dist - Math.min(acc, 100) > c.data.radius) {
+        await record("longe", { lat: la, lng: lo, accuracy: acc, distance: Math.round(dist) });
+        return { ...base, result: "longe", distance: Math.round(dist) };
+      }
+      // 5. pontos (menos para quem chegou atrasado)
+      const pts = c.data.lateAfter && t > c.data.lateAfter ? c.data.latePoints : c.data.points;
+      try {
+        await insert("checkins", d.id, c.id, {
+          nickname: d.nickname, result: "ok", points: pts, lat: la, lng: lo, accuracy: acc, distance: Math.round(dist),
+        }, c.data.oncePerPerson ? `checkin:${c.id}:${d.id}` : null);
+      } catch (e) {
+        if (e instanceof ApiError && e.status === 409) return { ...base, result: "repetido", firstAt: t };
+        throw e;
+      }
+      await addPoints(d.id, "checkin", c.id, pts, `Check-in · ${c.data.name}`);
+      // Sábado na classe: conta um por dia de sábado.
+      const local = new Date(t - 3 * 3600_000);
+      let acc2 = await store.getDevice(d.id);
+      if (local.getUTCDay() === 6) {
+        const day = local.toISOString().slice(0, 10);
+        if (acc2.profile.lastCheckin !== day) {
+          acc2 = { ...acc2, profile: { ...acc2.profile, lastCheckin: day, saturdays: (acc2.profile.saturdays ?? 0) + 1 } };
+          await store.putDevice(acc2);
+        }
+      }
+      const total = (await store.findDocs("points_ledger", { device: d.id })).reduce((s, x) => s + (x.data.points ?? 0), 0);
+      return { ...base, result: "ok", points: pts, late: pts !== c.data.points, at: t, saturdays: acc2.profile.saturdays ?? 0, total };
+    },
+
+    /** Liderança: quem fez check-in (e as tentativas recusadas). */
+    async checkinReport(ctx, { codeId }) {
+      needPerm(ctx, "checkin");
+      const c = await store.getDoc(codeId);
+      if (!c || c.col !== "checkin_codes") fail(404, "QR Code não encontrado.");
+      const all = await store.findDocs("checkins", { ref: c.id });
+      return {
+        code: { id: c.id, ...c.data, status: codeStatus(c) },
+        okCount: all.filter((x) => x.data.result === "ok").length,
+        attempts: all
+          .map((x) => ({ id: x.id, device: x.device, name: x.data.nickname, at: x.created, result: x.data.result, points: x.data.points ?? 0, distance: x.data.distance ?? null }))
+          .sort((a, b) => b.at - a.at),
+      };
+    },
+
+    /** Meus pontos: total do trimestre, posição na Base e histórico. */
+    async myPoints(ctx) {
+      const d = needDevice(ctx);
+      const t = now();
+      const qs = quarterStart(t);
+      const all = await store.findDocs("points_ledger", {});
+      const byDev = new Map();
+      for (const x of all) if (x.created >= qs) byDev.set(x.device, (byDev.get(x.device) ?? 0) + (x.data.points ?? 0));
+      const mine = byDev.get(d.id) ?? 0;
+      const ranking = [...byDev.values()].sort((a, b) => b - a);
+      const position = mine > 0 ? ranking.indexOf(mine) + 1 : ranking.length + 1;
+      const above = ranking.filter((v) => v > mine);
+      const next = above.length ? above[above.length - 1] : null;
+      return {
+        quarterTotal: mine,
+        total: all.filter((x) => x.device === d.id).reduce((s, x) => s + (x.data.points ?? 0), 0),
+        position,
+        players: Math.max(ranking.length, position),
+        nextGap: next !== null ? next - mine : null,
+        items: all
+          .filter((x) => x.device === d.id)
+          .sort((a, b) => b.created - a.created)
+          .slice(0, 100)
+          .map((x) => ({ id: x.id, source: x.data.source, label: x.data.label, points: x.data.points, at: x.created })),
+      };
+    },
+
     // ---------------------------------------------------------------- tempo real
 
     async sync(ctx, { after = 0 }) {
@@ -955,6 +1193,7 @@ export function createCore(store, opts) {
       const next = { ...d, profile: { ...d.profile, points: (d.profile.points ?? 0) + 10 } };
       await store.putDevice(next);
       ctx.device = next;
+      await addPoints(d.id, "outro", m.id, 10, "Quiz ao vivo · acertou", `pts:quiz:${m.id}:${d.id}`);
     }
   }
 
@@ -1022,6 +1261,14 @@ export function createCore(store, opts) {
       const dev = await store.getDevice(p.device);
       if (dev) await store.putDevice({ ...dev, profile: { ...dev.profile, rootPodiums: (dev.profile.rootPodiums ?? 0) + 1 } });
     }
+    // Pontos do jogo no livro: pódio 150/120/100; os outros, a pontuação ÷ 100 (mínimo 10).
+    const podium = [150, 120, 100];
+    for (const [i, p] of players.entries()) {
+      if (!p.data.score && i >= 3) continue;
+      const pts = p.data.score && i < 3 ? podium[i] : Math.max(10, Math.round((p.data.score ?? 0) / 100));
+      const label = i < 3 && p.data.score ? `Base Root · ${i + 1}º lugar` : "Base Root · participou";
+      await addPoints(p.device, "base_root", g.id, pts, label, `pts:root:${g.id}:${p.device}`);
+    }
     return patch(g, { status: "podium" });
   }
 
@@ -1063,6 +1310,16 @@ export function createCore(store, opts) {
     }
     tagCache = null;
     const meta = await store.findDocs("meta", {});
+    // Fase 3: Coordenador e Professor ganham o check-in (uma vez; depois a Diretoria decide).
+    if (!meta.some((m) => m.data.key === "perm_checkin")) {
+      for (const t of await store.findDocs("tags", {})) {
+        if (["coordenador", "professor"].includes(t.data.key) && !(t.data.perms ?? []).includes("checkin")) {
+          await patch(t, { perms: [...(t.data.perms ?? []), "checkin"] });
+        }
+      }
+      await insert("meta", "sistema", "", { key: "perm_checkin" });
+      tagCache = null;
+    }
     if (!meta.some((m) => m.data.key === "stories")) {
       for (const st of [
         { sort: 1, label: "Base 21", ini: "B", bg: "#C8F169", title: "BASE 21", text: "Sábado, 9h, Escola Sabatina. Traz um amigo!", href: "/sabado" },

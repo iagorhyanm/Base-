@@ -74,6 +74,12 @@ const demoCore =
           return (await sha256(salt + pw)) === h;
         },
         firstIsDirector: true,
+        // Modo demo: segredo fixo e público, só para testar numa máquina. No servidor o segredo é CHECKIN_SECRET.
+        hmac: async (text: string) => {
+          const key = await crypto.subtle.importKey("raw", new TextEncoder().encode("base21-demo"), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+          const sig = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(text));
+          return [...new Uint8Array(sig)].map((b) => b.toString(16).padStart(2, "0")).join("");
+        },
       })
     : null;
 let seeded: Promise<unknown> | null = null;

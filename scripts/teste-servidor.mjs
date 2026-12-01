@@ -206,6 +206,62 @@ ok(anaEdita, "membro do grupo sem permissão não edita o grupo");
 await coord.call("groupSave", { id: gid2, name: "Teste Professores", members: [ana.id, bia.id] });
 ok((await bia.call("groupsMine")).some((g) => g.id === gid2), "Bia foi adicionada e passou a ver o grupo");
 
+// check-in por QR Code
+const LOCAL = { lat: -5.3686, lng: -49.1179 }; // ponto de teste
+const agora = Date.now();
+let semPermCheckin = false;
+try { await bia.call("checkinCodeSave", { name: "x", points: 50, ...LOCAL, radius: 150, startsAt: agora, endsAt: agora + 3600_000 }); } catch (e) { semPermCheckin = e.status === 403; }
+ok(semPermCheckin, "membro comum não cria QR de check-in");
+const { id: qid } = await coord.call("checkinCodeSave", {
+  name: "Teste Escola Sabatina", points: 50, ...LOCAL, radius: 150, startsAt: agora - 60_000, endsAt: agora + 3600_000,
+  lateAfter: agora - 30_000, latePoints: 25, oncePerPerson: true, rotate: true,
+});
+const tk = await coord.call("checkinToken", { codeId: qid });
+ok(/^base21:checkin:[a-z0-9]{15}:\d+:[0-9a-f]{16}$/.test(tk.token), "QR com código assinado e janela de 30 s");
+const partesQR = tk.token.split(":");
+ok(partesQR.length === 5 && partesQR[2] === qid && !partesQR.includes("50") && !tk.token.includes("-5.36"), "o QR só tem id, janela e assinatura (sem pontos nem local)");
+let anaToken = false;
+try { await ana.call("checkinToken", { codeId: qid }); } catch (e) { anaToken = e.status === 403; }
+ok(anaToken, "membro comum não consegue gerar o QR");
+const r1 = await ana.call("checkinDo", { token: tk.token, lat: LOCAL.lat + 0.0005, lng: LOCAL.lng, accuracy: 20 });
+ok(r1.result === "ok" && r1.points === 25 && r1.late, `check-in no local (atrasado): +${r1.points} (pontos de atraso)`);
+const r2 = await ana.call("checkinDo", { token: tk.token, lat: LOCAL.lat, lng: LOCAL.lng, accuracy: 20 });
+ok(r2.result === "repetido", "ler de novo dá repetido");
+const r3 = await bia.call("checkinDo", { token: tk.token, lat: LOCAL.lat + 0.02, lng: LOCAL.lng, accuracy: 20 });
+ok(r3.result === "longe" && r3.distance > 2000 && r3.distance < 2500, `longe do local: ${r3.distance} m`);
+const r4 = await bia.call("checkinDo", { token: tk.token, lat: LOCAL.lat, lng: LOCAL.lng, accuracy: 400 });
+ok(r4.result === "impreciso", "GPS impreciso pede para tentar de novo (não recusa)");
+const falso = tk.token.slice(0, -4) + (tk.token.endsWith("0000") ? "1111" : "0000");
+const r5 = await bia.call("checkinDo", { token: falso, lat: LOCAL.lat, lng: LOCAL.lng, accuracy: 20 });
+ok(r5.result === "qr_expirado", "QR adulterado é recusado");
+const parts = tk.token.split(":");
+const velho = [...parts.slice(0, 3), String(Number(parts[3]) - 3), parts[4]].join(":");
+const r6 = await bia.call("checkinDo", { token: velho, lat: LOCAL.lat, lng: LOCAL.lng, accuracy: 20 });
+ok(r6.result === "qr_expirado", "foto do QR com mais de 60 s dá QR expirado");
+const fixo = await coord.call("checkinToken", { codeId: qid, fixed: true });
+const r7 = await bia.call("checkinDo", { token: fixo.token, lat: LOCAL.lat, lng: LOCAL.lng, accuracy: 20 });
+ok(r7.result === "qr_expirado", "QR fixo não vale quando o QR é dos que mudam");
+const r8 = await bia.call("checkinDo", { token: tk.token, lat: LOCAL.lat, lng: LOCAL.lng, accuracy: 60 });
+ok(r8.result === "ok", "Bia no local: ok");
+const { id: qFut } = await coord.call("checkinCodeSave", { name: "Teste futuro", points: 10, ...LOCAL, radius: 100, startsAt: agora + 3600_000, endsAt: agora + 7200_000, rotate: false });
+const tkF = await coord.call("checkinToken", { codeId: qFut });
+const r9 = await ana.call("checkinDo", { token: tkF.token, lat: LOCAL.lat, lng: LOCAL.lng, accuracy: 20 });
+ok(r9.result === "fora_do_horario" && tkF.token.split(":")[3] === "F", "fora do horário (e o QR de imprimir é fixo)");
+const rep = await coord.call("checkinReport", { codeId: qid });
+ok(rep.okCount === 2 && rep.attempts.some((a) => a.result === "longe") && rep.attempts.some((a) => a.result === "repetido"), "relatório mostra check-ins e tentativas recusadas");
+const lista = await coord.call("checkinCodes");
+ok(lista.find((c) => c.id === qid)?.status === "no_ar" && lista.find((c) => c.id === qFut)?.status === "agendado", "status calculado pelo horário (no ar / agendado)");
+
+// pontos (livro único)
+const pts = await ana.call("myPoints");
+const fontes = new Set(pts.items.map((i) => i.source));
+ok(fontes.has("checkin") && fontes.has("base_root"), `livro de pontos da Ana: check-in e Base Root (${pts.quarterTotal} no trimestre, ${pts.position}º lugar)`);
+const lic = "TESTE";
+await ana.call("patchMe", { set: { studyDone: ["sabado", "domingo", "segunda", "terca", "quarta", "quinta"].map((d) => `${lic}:${d}`) } });
+await ana.call("patchMe", { set: { studyDone: ["sabado", "domingo", "segunda", "terca", "quarta", "quinta"].map((d) => `${lic}:${d}`) } });
+const pts2 = await ana.call("myPoints");
+ok(pts2.items.filter((i) => i.source === "licao").length === 1 && pts2.quarterTotal === pts.quarterTotal + 30, "lição completa: +30 uma vez só");
+
 // senha nova (Diretoria)
 const { password: nova } = await coord.call("resetPassword", { accountId: bia.id });
 const relog = await device("x").call("login", { email: bia.email, password: nova });

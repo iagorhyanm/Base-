@@ -4,6 +4,7 @@
  * Variáveis de ambiente:
  *   DB_HOST (127.0.0.1), DB_PORT (3306), DB_USER, DB_PASSWORD, DB_NAME
  *   DIRECTOR_PHONES telefones que recebem a tag Diretoria (separados por vírgula)
+ *   CHECKIN_SECRET  segredo que assina os QR Codes de check-in (nunca vai para o app)
  *   VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT  notificações push
  *   ALLOWED_ORIGINS endereços do app separados por vírgula (ex.: https://base.bylab21.com)
  *   PORT            porta (a Hostinger define sozinha)
@@ -16,12 +17,15 @@
  *   GET  /api/files/:id      mostra a imagem
  */
 import { createServer } from "node:http";
-import { createHash, randomBytes, scrypt, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, randomBytes, scrypt, timingSafeEqual } from "node:crypto";
 import webpush from "web-push";
 import { createCore, ApiError, newId } from "../shared/core.js";
 import { createMysqlStore } from "./mysql-store.js";
 
 const env = process.env;
+// Segredo que assina os QR Codes de check-in. Fica só aqui no servidor (variável CHECKIN_SECRET).
+// Sem a variável, deriva um segredo estável da senha do banco (também só do servidor).
+const CHECKIN_SECRET = env.CHECKIN_SECRET || createHash("sha256").update(`base21-checkin:${env.DB_PASSWORD ?? ""}`).digest("hex");
 const ORIGINS = (env.ALLOWED_ORIGINS || "https://base.bylab21.com,http://localhost:5173,http://localhost:4173").split(",").map((s) => s.trim());
 
 // Sem "await" no topo: a Hostinger (LiteSpeed) carrega este arquivo com require().
@@ -37,6 +41,7 @@ const ready = (async () => {
   });
   core = createCore(store, {
     sha256: async (s) => sha(s),
+    hmac: async (text) => createHmac("sha256", CHECKIN_SECRET).update(text).digest("hex"),
     hashPassword,
     verifyPassword,
     directorPhones: (env.DIRECTOR_PHONES || "").split(","),
