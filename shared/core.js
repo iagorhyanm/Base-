@@ -1482,6 +1482,17 @@ export function createCore(store, opts) {
           await ops.prayerPhase(act, { momentId: doc.id, phase: a.phase });
           break;
         }
+        case "end_all": {
+          // Encerra tudo o que está ao vivo: momentos (enquete, quiz, pergunta, aviso, envelope)
+          // e jogos do Base Root. O telão volta para a tela inicial.
+          await endLive();
+          for (const g of await store.findDocs("root_games", { limit: 20, order: "desc" })) {
+            if (g.data.status !== "ended") await patch(g, { status: "ended" });
+          }
+          refs.root = null;
+          s = await setScreenState(s, { mode: "inicio", refs, blackout: false });
+          break;
+        }
         default:
           fail(400, "Comando desconhecido.");
       }

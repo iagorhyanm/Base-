@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import QrScanner from "qr-scanner";
-import { ChevronLeft, ChevronRight, Plus, QrCode, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Plus, Power, QrCode, X } from "lucide-react";
 import { BackButton } from "../../components/BackButton";
 import { callServer, onTopics } from "../../data/store";
 import { fileUrl } from "../../data/api";
@@ -365,6 +365,8 @@ function Remoto({ salaId, onSair }: { salaId: string; onSair: () => void }) {
           Tela preta (pausar projeção)
           <span className="track" aria-hidden="true" />
         </button>
+
+        <EncerrarTudo disabled={travado || busy} onConfirm={() => cmd("end_all")} />
       </div>
 
       <div className="ctl-nav">
@@ -394,6 +396,40 @@ function Remoto({ salaId, onSair }: { salaId: string; onSair: () => void }) {
         </button>
       </div>
     </main>
+  );
+}
+
+/**
+ * Encerra tudo o que está ao vivo (enquete, quiz, pergunta, aviso, envelope e Base Root)
+ * e volta o telão para a tela inicial. Pede um segundo toque para confirmar.
+ */
+function EncerrarTudo({ disabled, onConfirm }: { disabled: boolean; onConfirm: () => Promise<boolean> }) {
+  const [armado, setArmado] = useState(false);
+  useEffect(() => {
+    if (!armado) return;
+    const t = setTimeout(() => setArmado(false), 5000);
+    return () => clearTimeout(t);
+  }, [armado]);
+  return (
+    <div className="stack" style={{ gap: 6 }}>
+      <button
+        type="button"
+        className={`ctl-endall${armado ? " armado" : ""}`}
+        disabled={disabled}
+        onClick={async () => {
+          vibrar();
+          if (!armado) return setArmado(true);
+          setArmado(false);
+          if (await onConfirm()) toast("Tudo encerrado. O telão voltou para a tela inicial.");
+        }}
+      >
+        <Power size={18} aria-hidden="true" />
+        {armado ? "Toque de novo para encerrar tudo" : "Encerrar tudo ao vivo"}
+      </button>
+      <span className="ctl-meta" aria-live="polite">
+        {armado ? "Encerra enquete, quiz, pergunta, aviso, envelope e Base Root." : "Fecha todos os momentos ao vivo e o Base Root."}
+      </span>
+    </div>
   );
 }
 

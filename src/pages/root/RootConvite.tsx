@@ -16,7 +16,7 @@ const vibrate = () => {
 
 /**
  * Convite do Base Root: sobe em qualquer tela quando um jogo abre a sala.
- * Participar não é obrigatório: "Só vou assistir" fecha e deixa um aviso pequeno.
+ * Participar não é obrigatório: "Só vou assistir" fecha o convite (sem faixa fixa na tela).
  */
 export function RootConvite() {
   const s = useAppState();
@@ -33,13 +33,12 @@ export function RootConvite() {
   const isPlaying = !!game && playing === game.id;
   const show = !!game && !inGame && (isPlaying || game.status === "lobby" || game.status === "result" || game.status === "leaderboard");
   const sheet = show && !isPlaying && watching !== game!.id && game!.status === "lobby";
-  const bar = show && (isPlaying || watching === game!.id);
 
   useEffect(() => {
     if (sheet) vibrate();
   }, [sheet]);
 
-  if (!game || (!sheet && !bar)) return null;
+  if (!game || !sheet) return null;
 
   const join = async () => {
     setBusy(true);
@@ -53,21 +52,6 @@ export function RootConvite() {
       setBusy(false);
     }
   };
-
-  if (bar) {
-    return (
-      <div role="status" className="float-bar" style={{ zIndex: 40, padding: 16, borderRadius: 20, background: "var(--surface)", border: "1.5px solid var(--line)", display: "flex", alignItems: "center", gap: 12 }}>
-        <span className="grow" style={{ fontSize: 14, lineHeight: 1.4 }}>
-          {isPlaying ? "Você está no Base Root." : "Base Root no telão. Se mudar de ideia, dá pra entrar antes da próxima pergunta."}
-        </span>
-        {isPlaying ? (
-          <button type="button" className="pill lime sm" onClick={() => navigate(`/root/jogar/${game.id}`)}>Voltar pro jogo</button>
-        ) : (
-          <button type="button" className="pill lime sm" disabled={busy || game.status === "question"} onClick={join}>Entrar</button>
-        )}
-      </div>
-    );
-  }
 
   return (
     <div className="modal-bg" style={{ background: "rgba(8,17,12,0.6)" }}>
