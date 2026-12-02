@@ -13,7 +13,7 @@ import type {
 import { EMPTY_USER } from "./seed";
 import { licao } from "./licao";
 import { initials, isoDate } from "../utils";
-import { call, CallError, fileUrl, forgetIdentity, getIdentity, MODE, onChanges, saveIdentity, uploadImage } from "./api";
+import { call, CallError, fileUrl, forgetIdentity, getIdentity, MODE, onChanges, saveIdentity, serverNow, uploadImage } from "./api";
 
 export { MODE, serverNow } from "./api";
 
@@ -205,6 +205,7 @@ async function fetchGroup(g: Group) {
       break;
     case "live":
       raw.live = await call("live");
+      scheduleReveal();
       break;
     case "root":
       raw.rootActive = await call("rootActive");
@@ -261,6 +262,21 @@ export const onGroupsChange = (fn: () => void) => {
     groupListeners.delete(fn);
   };
 };
+
+/**
+ * Envelope de oração: o pedido sorteado só chega quando o telão mostra
+ * "OLHA SEU CELULAR!". Busca de novo exatamente nessa hora (relógio do servidor).
+ */
+let revealTimer: ReturnType<typeof setTimeout> | null = null;
+function scheduleReveal() {
+  const at = raw.live?.prayer?.revealAt as number | null | undefined;
+  if (revealTimer) clearTimeout(revealTimer);
+  revealTimer = null;
+  if (!at || raw.live?.prayer?.draw) return;
+  const wait = at - serverNow();
+  if (wait < -60_000) return;
+  revealTimer = setTimeout(() => refresh(["live", "prayers"], 0), Math.max(0, wait) + 120);
+}
 
 const pending = new Set<Group>();
 let timer: ReturnType<typeof setTimeout> | null = null;

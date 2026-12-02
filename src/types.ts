@@ -191,6 +191,9 @@ export interface PrayerLive {
   scratched: number;
   sent: boolean;
   draw: PrayerDraw | null;
+  /** Hora do sorteio e hora em que o pedido chega no celular (fim da animação do telão). */
+  drawnAt?: number | null;
+  revealAt?: number | null;
   list?: { id: string; text: string; hidden: boolean }[];
 }
 
