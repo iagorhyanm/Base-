@@ -4,7 +4,7 @@ import { MonitorPlay, Plus, Trash2 } from "lucide-react";
 import type { LiveKind } from "../types";
 import {
   endMoment, launchMoment, liveKindLabel, momentResults, useAppState, useCoordinator, useOnlineCount,
-  type MomentDraft,
+  can, type MomentDraft,
 } from "../data/store";
 import { modelosAoVivo } from "../data/licao";
 import { BackButton } from "../components/BackButton";
@@ -97,9 +97,12 @@ function Painel() {
                 </div>
               </>
             )}
-            <Link to="/telao" target="_blank" className="pill outline sm" style={{ alignSelf: "flex-start" }}>
-              <MonitorPlay size={16} aria-hidden="true" /> Abrir telão
-            </Link>
+            <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
+              <Link to="/telao" target="_blank" className="pill outline sm">
+                <MonitorPlay size={16} aria-hidden="true" /> Abrir telão
+              </Link>
+              {can("telao") && <Link to="/controle" className="pill outline sm">Controle remoto</Link>}
+            </div>
           </section>
         ) : (
           <>

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, NavLink } from "react-router-dom";
 import {
-  Bell, BookOpen, CalendarDays, CalendarHeart, HandHeart, House, LayoutDashboard, MapPin, MessageCircle, Plus, QrCode, Radio, Star, Trophy, UserRound,
+  Bell, BookOpen, CalendarDays, CalendarHeart, HandHeart, House, LayoutDashboard, MapPin, MonitorPlay, MessageCircle, Plus, QrCode, Radio, Star, Trophy, UserRound,
 } from "lucide-react";
 import { callServer, onCheckinChange, useAppState, useCoordinator } from "../data/store";
 import { licao } from "../data/licao";
@@ -45,7 +45,7 @@ export function SideNav() {
         </NavLink>
         <NavLink to="/perfil" className={cls}><UserRound size={22} aria-hidden="true" /><span>Perfil</span></NavLink>
       </div>
-      {(coord || perms.includes("root") || perms.includes("checkin") || perms.some((p) => ["membros", "tags", "notificar", "limpeza"].includes(p))) && (
+      {(coord || perms.includes("root") || perms.includes("checkin") || perms.includes("telao") || perms.some((p) => ["membros", "tags", "notificar", "limpeza"].includes(p))) && (
         <div className="side-list side-lead" aria-label="Liderança" role="group">
           <span className="side-title">Liderança</span>
           {coord && (
@@ -53,6 +53,7 @@ export function SideNav() {
               <Radio size={22} aria-hidden="true" color={live ? "var(--live)" : undefined} /><span>Ao vivo</span>
             </NavLink>
           )}
+          {perms.includes("telao") && <NavLink to="/controle" className={cls}><MonitorPlay size={22} aria-hidden="true" /><span>Controle remoto</span></NavLink>}
           {perms.includes("root") && <NavLink to="/root" className={cls}><Trophy size={22} aria-hidden="true" /><span>Base Root</span></NavLink>}
           {perms.includes("checkin") && <NavLink to="/checkin/admin" className={cls}><MapPin size={22} aria-hidden="true" /><span>QR Codes</span></NavLink>}
           {perms.some((p) => ["membros", "tags", "notificar", "limpeza"].includes(p)) && (

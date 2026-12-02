@@ -37,6 +37,7 @@ const CheckinExibir = lazy(() => import("./pages/checkin/CheckinExibir"));
 const CheckinImprimir = lazy(() => import("./pages/checkin/CheckinImprimir"));
 const Checkin = lazy(() => import("./pages/checkin/Checkin"));
 const Projecao = lazy(() => import("./pages/telao/Projecao"));
+const Controle = lazy(() => import("./pages/telao/Controle"));
 const Carregando = () => <p className="px muted" style={{ padding: 40 }}>Carregando...</p>;
 
 const COM_BARRA = ["/", "/agenda", "/licao", "/perfil"];
@@ -68,6 +69,8 @@ export default function App() {
   const isCheckinAdmin = pathname.startsWith("/checkin/admin") || pathname.startsWith("/checkin/exibir/") || pathname.startsWith("/checkin/imprimir/");
   const podeRoot = useCan("root");
   const podeCheckin = useCan("checkin");
+  const podeTelao = useCan("telao");
+  const isControle = pathname === "/controle";
   // Tablet e computador: menu lateral; computador largo: coluna da direita.
   const wide = useMedia("(min-width: 768px)");
   const desk = useMedia("(min-width: 1360px)");
@@ -174,6 +177,25 @@ export default function App() {
         )}
         <Toaster />
       </>
+    );
+  }
+
+  if (isControle) {
+    return (
+      <div className="app">
+        {podeTelao ? (
+          <Suspense fallback={<Carregando />}>
+            <Controle />
+          </Suspense>
+        ) : (
+          <main className="px stack" style={{ minHeight: "100dvh", justifyContent: "center", alignItems: "center", textAlign: "center" }}>
+            <h1 className="title-l">Controle remoto</h1>
+            <p className="muted" style={{ margin: 0 }}>Comandar o telão é com quem tem a tag certa (por exemplo, Professor ou Coordenador).</p>
+            <a href="/" className="pill outline">Voltar pro feed</a>
+          </main>
+        )}
+        <Toaster />
+      </div>
     );
   }
 
