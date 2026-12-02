@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { callServer, MODE, onCheckinChange, serverNow } from "../../data/store";
-import { Stage, avatarColor, ini } from "../root/common";
+import { Stage, avatarColor } from "../root/common";
+import { PersonAvatar } from "../../components/Avatar";
 import { type Attempt, type CheckinCode, hora, qrDataUrl, STATUS } from "./common";
 
 export type TokenResp = { token: string; rotate: boolean; nextAt: number | null; status: CheckinCode["status"]; code: CheckinCode };
@@ -66,7 +67,7 @@ export default function CheckinExibir() {
         img={img}
         now={now}
         okCount={ok.length}
-        recent={ok.slice(0, 3).map((a) => ({ id: a.id, name: a.name, at: a.at }))}
+        recent={ok.slice(0, 3).map((a) => ({ id: a.id, device: a.device, name: a.name, at: a.at }))}
         extra={
           <div className="row" style={{ gap: 10 }}>
             <Link to="/checkin/admin" className="pill outline" style={{ minHeight: 48 }}>Voltar</Link>
@@ -81,7 +82,7 @@ export default function CheckinExibir() {
 
 /** O QR grande, o nome do check-in e quem já chegou (usado aqui e no telão comandado pelo celular). */
 export function CheckinPainel({ tk, img, now, okCount, recent, extra }: {
-  tk: TokenResp; img: string; now: number; okCount: number; recent: { id: string; name: string; at: number }[]; extra?: React.ReactNode;
+  tk: TokenResp; img: string; now: number; okCount: number; recent: { id: string; device?: string; name: string; at: number }[]; extra?: React.ReactNode;
 }) {
   const c = tk.code;
   const left = tk.rotate && tk.nextAt ? Math.max(0, Math.ceil((tk.nextAt - now) / 1000)) : 0;
@@ -124,7 +125,7 @@ export function CheckinPainel({ tk, img, now, okCount, recent, extra }: {
             <div className="stack" style={{ gap: 6 }}>
               {recent.map((a, i) => (
                 <div key={a.id} className="row slide-in" style={{ gap: 10, fontSize: 16, fontWeight: 700 }}>
-                  <span className="avatar" style={{ width: 30, height: 30, background: avatarColor(i), fontSize: 11 }}>{ini(a.name)}</span>
+                  <PersonAvatar id={a.device} name={a.name} color={avatarColor(i)} size={30} fontSize={11} />
                   {a.name}
                   <span className="muted" style={{ marginLeft: "auto", fontSize: 14, fontWeight: 600 }}>{hora(a.at)}</span>
                 </div>

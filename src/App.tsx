@@ -13,6 +13,7 @@ import Licao from "./pages/Licao";
 import Estudo from "./pages/Estudo";
 import Oracao from "./pages/Oracao";
 import Perfil from "./pages/Perfil";
+import PerfilPublico from "./pages/PerfilPublico";
 import AoVivo from "./pages/AoVivo";
 import Notificacoes from "./pages/Notificacoes";
 import Entrar from "./pages/entrada/Entrar";
@@ -245,6 +246,7 @@ export default function App() {
         <Route path="/grupos/:id/editar" element={<GrupoEditor />} />
         <Route path="/direcao" element={<Direcao />} />
         <Route path="/perfil" element={<Perfil />} />
+        <Route path="/pessoa/:id" element={<PerfilPublico />} />
         <Route path="/ao-vivo" element={<AoVivo />} />
         <Route path="/notificacoes" element={<Notificacoes />} />
         <Route path="*" element={<Feed />} />

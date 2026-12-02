@@ -101,7 +101,7 @@ function build(): AppState {
       id: p.id, authorId: p.device ?? "", authorName: d.authorName, authorIni: d.authorIni, avatarColor: d.avatarColor || "#C8F169",
       pg: d.pg, createdAt: p.created, tag: d.tag, image: fileUrl(d.image), bg: d.bg || undefined, overlay: d.overlay || undefined,
       caption: d.caption, amem: amens.get(p.id)?.length ?? 0, amemByMe: (amens.get(p.id) ?? []).some((a) => a.mine),
-      saved: saved.has(p.id), comments: (comments.get(p.id) ?? []).map((c) => ({ id: c.id, name: c.data.name, text: c.data.text })),
+      saved: saved.has(p.id), comments: (comments.get(p.id) ?? []).map((c) => ({ id: c.id, authorId: c.mine ? user.id : c.device, name: c.data.name, text: c.data.text })),
       poll: options.length ? { options: options.map((label, i) => ({ label, votes: pv.filter((v) => v.data.option === i).length })), myVote: pv.find((v) => v.mine)?.data.option } : undefined,
       linkedTo: d.linkedTo, audience: d.audience,
     };
@@ -761,3 +761,61 @@ export async function startTelao() {
 }
 
 export { licao, MODE as dataMode };
+
+// ---------------------------------------------------------------- pessoas (foto e nome atuais)
+
+export interface Person { id: string; nickname: string; pg: string; avatarColor: string; avatarUrl?: string }
+const people = new Map<string, { p: Person | null; at: number }>();
+const peopleListeners = new Set<() => void>();
+const wanted = new Set<string>();
+let peopleTimer: ReturnType<typeof setTimeout> | null = null;
+
+/** Busca em lote (uma chamada para várias pessoas) quem ainda não está no cache ou está velho. */
+function wantPerson(id: string) {
+  const c = people.get(id);
+  if (c && Date.now() - c.at < 120_000) return;
+  if (!c) people.set(id, { p: null, at: Date.now() });
+  wanted.add(id);
+  if (peopleTimer) return;
+  peopleTimer = setTimeout(async () => {
+    peopleTimer = null;
+    const ids = [...wanted];
+    wanted.clear();
+    try {
+      const r = await call<Record<string, Omit<Person, "id">>>("names", { ids });
+      for (const id of ids) {
+        const x = r[id];
+        people.set(id, { p: x ? { id, nickname: x.nickname, pg: x.pg ?? "", avatarColor: x.avatarColor || "#C8F169", avatarUrl: fileUrl(x.avatarUrl) } : null, at: Date.now() });
+      }
+      peopleListeners.forEach((l) => l());
+    } catch {
+      ids.forEach((id) => people.delete(id));
+    }
+  }, 40);
+}
+
+/** Nome, foto e cor atuais de uma pessoa (a própria conta vem do perfil carregado). */
+export function usePerson(id: string | undefined | null): Person | null {
+  const [, force] = useState(0);
+  const mine = !!id && id === me?.id;
+  useEffect(() => {
+    if (!id || mine || id === "sistema") return;
+    const on = () => force((n) => n + 1);
+    peopleListeners.add(on);
+    wantPerson(id);
+    return () => {
+      peopleListeners.delete(on);
+    };
+  }, [id, mine]);
+  if (!id) return null;
+  if (mine && me) return { id: me.id, nickname: me.nickname, pg: me.profile.pg || "", avatarColor: me.profile.avatarColor || "#C8F169", avatarUrl: fileUrl(me.profile.avatarUrl) };
+  return people.get(id)?.p ?? null;
+}
+
+/** Perfil público de outra pessoa (sem e-mail, telefone ou endereço). */
+export const getProfile = (id: string) => call<PublicProfile>("profile", { id });
+export interface PublicProfile {
+  id: string; nickname: string; pg: string; bio: string; avatarColor: string; avatarUrl?: string; coverUrl?: string; created: number;
+  tags: { id: string; name: string; color: string }[];
+  stats: { lessonDays: number; saturdays: number; prayers: number; invites: number; verseMemorized: boolean; quarterComplete: boolean; rootPodiums: number; points: number };
+}

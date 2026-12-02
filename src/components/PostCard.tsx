@@ -2,7 +2,8 @@ import { useState } from "react";
 import { Bookmark, Heart, MessageCircle, Send, Trash2 } from "lucide-react";
 import type { Post } from "../types";
 import { addComment, deletePost, toggleAmem, toggleSaved, useAppState, votePostPoll } from "../data/store";
-import { Avatar } from "./Avatar";
+import { Link } from "react-router-dom";
+import { PersonAvatar } from "./Avatar";
 import { attempt, toast } from "./Toast";
 import { timeAgo } from "../utils";
 
@@ -43,9 +44,13 @@ export function PostCard({ post }: { post: Post }) {
   return (
     <article className="post" id={`post-${post.id}`}>
       <div className="row px" style={{ paddingBottom: 10 }}>
-        <Avatar ini={post.authorIni} color={post.avatarColor} />
+        <PersonAvatar id={post.authorId} name={post.authorName} color={post.avatarColor} link />
         <div className="grow">
-          <div style={{ fontWeight: 700, fontSize: 14 }}>{post.authorName}</div>
+          {post.authorId && post.authorId !== "sistema" ? (
+            <Link to={`/pessoa/${post.authorId}`} className="person-link" style={{ fontWeight: 700, fontSize: 14 }}>{post.authorName}</Link>
+          ) : (
+            <div style={{ fontWeight: 700, fontSize: 14 }}>{post.authorName}</div>
+          )}
           <div className="small muted">{post.pg ? `${post.pg} · ` : ""}{timeAgo(post.createdAt)}</div>
         </div>
         <span className="tag">{post.tag}</span>
@@ -141,9 +146,13 @@ export function PostCard({ post }: { post: Post }) {
       {open && (
         <div className="px" style={{ marginTop: 10 }}>
           {post.comments.map((c) => (
-            <p key={c.id} style={{ margin: "0 0 6px", fontSize: 14 }}>
-              <b>{c.name}</b> <span style={{ color: "var(--text-body)" }}>{c.text}</span>
-            </p>
+            <div key={c.id} className="row" style={{ gap: 8, margin: "0 0 8px", alignItems: "flex-start" }}>
+              <PersonAvatar id={c.authorId} name={c.name} size={26} fontSize={10} link />
+              <p style={{ margin: 0, fontSize: 14, paddingTop: 3 }}>
+                {c.authorId ? <Link to={`/pessoa/${c.authorId}`} className="person-link"><b>{c.name}</b></Link> : <b>{c.name}</b>}{" "}
+                <span style={{ color: "var(--text-body)" }}>{c.text}</span>
+              </p>
+            </div>
           ))}
           <form
             className="row"

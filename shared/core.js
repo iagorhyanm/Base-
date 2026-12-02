@@ -410,6 +410,22 @@ export function createCore(store, opts) {
       return out;
     },
 
+    /** Perfil público de uma pessoa: foto, capa, bio, PG, tags e conquistas. Sem e-mail, telefone ou endereço. */
+    async profile(ctx, { id }) {
+      needDevice(ctx);
+      const d = (await store.getDevice(String(id ?? ""))) ?? fail(404, "Perfil não encontrado.");
+      const p = d.profile ?? {};
+      const tags = (await allTags()).filter((t) => (p.tags ?? []).includes(t.id)).map((t) => ({ id: t.id, name: t.data.name, color: t.data.color }));
+      return {
+        id: d.id, nickname: d.nickname, pg: p.pg ?? "", bio: p.bio ?? "", avatarColor: p.avatarColor || "#C8F169",
+        avatarUrl: p.avatarUrl, coverUrl: p.coverUrl, created: d.created, tags,
+        stats: {
+          lessonDays: p.lessonDays ?? 0, saturdays: p.saturdays ?? 0, prayers: p.prayers ?? 0, invites: p.invites ?? 0,
+          verseMemorized: !!p.verseMemorized, quarterComplete: (p.lessonDays ?? 0) >= 13 * 6, rootPodiums: p.rootPodiums ?? 0, points: p.points ?? 0,
+        },
+      };
+    },
+
     // ---------------------------------------------------------------- genéricas
 
     async list(ctx, { col, ref, refs, mine, limit, order }) {
@@ -1259,7 +1275,7 @@ export function createCore(store, opts) {
     if (st.mode === "checkin") {
       if (!doc || doc.col !== "checkin_codes") return { checkin: null };
       const ok = (await store.findDocs("checkins", { ref: doc.id })).filter((x) => x.data.result === "ok").sort((a, b) => b.created - a.created);
-      return { checkin: { ...(await checkinTokenFor(doc, false)), okCount: ok.length, recent: ok.slice(0, 3).map((x) => ({ id: x.id, name: x.data.nickname, at: x.created })) } };
+      return { checkin: { ...(await checkinTokenFor(doc, false)), okCount: ok.length, recent: ok.slice(0, 3).map((x) => ({ id: x.id, device: x.device, name: x.data.nickname, at: x.created })) } };
     }
     return {};
   }

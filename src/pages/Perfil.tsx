@@ -4,6 +4,7 @@ import { Camera, ChevronRight, HandHeart, LayoutDashboard, LogOut, MapPin, Monit
 import { logout, updateProfile, useAppState, useCoordinator } from "../data/store";
 import { AVATAR_COLORS } from "../data/seed";
 import { Avatar } from "../components/Avatar";
+import { Conquistas, NumerosPerfil } from "../components/Conquistas";
 import { Modal } from "../components/Modal";
 import { attempt, toast } from "../components/Toast";
 import { initials, resizeImage } from "../utils";
@@ -17,18 +18,6 @@ export default function Perfil() {
   const [aba, setAba] = useState<(typeof ABAS)[number]>("Posts");
   const [editing, setEditing] = useState(false);
 
-  const stats = [
-    { v: u.lessonDays, l: "dias de lição", c: "var(--lime)" },
-    { v: u.saturdays, l: "sábados na classe", c: "var(--text)" },
-    { v: u.prayers, l: "orações", c: "var(--sand)" },
-  ];
-  const badges = [
-    { t: "13", l: "Trimestre completo", bg: "#C8F169", on: u.quarterComplete },
-    { t: "1º", l: "Primeiro sábado", bg: "#F2EAD9", on: u.saturdays >= 1 },
-    { t: "+3", l: "Trouxe 3 amigos", bg: "#9FD4B0", on: u.invites >= 3 },
-    { t: "VM", l: "Verso memorizado", bg: "#E6C99A", on: u.verseMemorized },
-    { t: "TOP", l: "Pódio do Base Root", bg: "#B49CF0", on: u.rootPodiums > 0 },
-  ];
   const posts = s.posts.filter((p) =>
     aba === "Posts" ? p.authorId === u.id : aba === "Salvos" ? p.saved : p.authorId === u.id && p.tag === "Testemunho",
   );
@@ -57,34 +46,8 @@ export default function Perfil() {
         <p style={{ margin: "10px 0 0", fontSize: 14 }}>{u.bio}</p>
         {u.points > 0 && <span className="tag lime" style={{ display: "inline-block", marginTop: 10 }}>{u.points} pontos nos quizzes</span>}
 
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 8, marginTop: 16 }}>
-          {stats.map((st) => (
-            <div key={st.l} className="card sm" style={{ padding: "12px 8px", textAlign: "center" }}>
-              <div style={{ fontFamily: "var(--font-title)", fontWeight: 900, fontSize: 22, color: st.c }}>{st.v}</div>
-              <div style={{ fontSize: 11, marginTop: 2 }} className="muted">{st.l}</div>
-            </div>
-          ))}
-        </div>
-
-        <h2 className="h2" style={{ margin: "20px 0 10px" }}>Conquistas</h2>
-        <ul className="row" style={{ gap: 10, overflowX: "auto", padding: 0, margin: 0, listStyle: "none", alignItems: "flex-start" }}>
-          {badges.map((b) => (
-            <li key={b.l} style={{ flexShrink: 0, width: 82, display: "flex", flexDirection: "column", alignItems: "center", gap: 6, opacity: b.on ? 1 : 0.35 }}>
-              <span
-                aria-hidden="true"
-                style={{
-                  width: 56, height: 56, borderRadius: 18, background: b.on ? b.bg : "var(--line)", color: "var(--on-lime)",
-                  display: "flex", alignItems: "center", justifyContent: "center", fontFamily: "var(--font-title)", fontWeight: 900, fontSize: 16,
-                }}
-              >
-                {b.t}
-              </span>
-              <span style={{ fontSize: 11, textAlign: "center", color: "var(--text-3)" }}>
-                {b.l}<span className="sr-only">{b.on ? ", conquistada" : ", ainda não"}</span>
-              </span>
-            </li>
-          ))}
-        </ul>
+        <NumerosPerfil s={u} />
+        <Conquistas s={u} />
 
         <div role="tablist" aria-label="Conteúdo do perfil" className="row" style={{ gap: 0, marginTop: 20, borderBottom: "1px solid var(--line)" }}>
           {ABAS.map((a) => (

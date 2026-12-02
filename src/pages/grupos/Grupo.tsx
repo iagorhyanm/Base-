@@ -5,13 +5,14 @@ import { callServer, onGroupsChange } from "../../data/store";
 import { BackButton } from "../../components/BackButton";
 import { attempt } from "../../components/Toast";
 import { clock } from "../../utils";
+import { PersonAvatar } from "../../components/Avatar";
 
 type GroupData = {
   id: string;
   name: string;
   canEdit: boolean;
   members: { id: string; name: string }[];
-  messages: { id: string; mine: boolean; name: string; color: string; text: string; created: number }[];
+  messages: { id: string; device: string; mine: boolean; name: string; color: string; text: string; created: number }[];
 };
 
 /** Conversa de um grupo. */
@@ -60,13 +61,20 @@ export default function Grupo() {
         {g.messages.map((m, i) => {
           const showName = !m.mine && g.messages[i - 1]?.name !== m.name;
           return (
-            <div key={m.id} style={{ display: "flex", flexDirection: "column", alignSelf: m.mine ? "flex-end" : "flex-start", maxWidth: "78%" }}>
+            <div key={m.id} style={{ display: "flex", gap: 8, alignItems: "flex-end", alignSelf: m.mine ? "flex-end" : "flex-start", maxWidth: "86%" }}>
+              {!m.mine && (
+                <span style={{ width: 30, flexShrink: 0, alignSelf: "flex-start", marginTop: showName ? 16 : 0 }}>
+                  {showName && <PersonAvatar id={m.device} name={m.name} color={m.color} size={30} fontSize={11} link />}
+                </span>
+              )}
+              <div style={{ display: "flex", flexDirection: "column", minWidth: 0 }}>
               {showName && <span style={{ fontSize: 11, fontWeight: 700, color: m.color, margin: "0 0 3px 4px" }}>{m.name}</span>}
               <div style={{ padding: "10px 14px", borderRadius: 18, fontSize: 14, lineHeight: 1.4, background: m.mine ? "var(--lime)" : "var(--surface)", color: m.mine ? "var(--on-lime)" : "var(--text)", overflowWrap: "anywhere" }}>
                 {m.mine && <span className="sr-only">Você: </span>}
                 {m.text}
               </div>
               <span className="muted" style={{ fontSize: 10, margin: "2px 6px 0", alignSelf: m.mine ? "flex-end" : "flex-start" }}>{clock(m.created)}</span>
+              </div>
             </div>
           );
         })}

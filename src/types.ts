@@ -36,6 +36,8 @@ export interface User {
 
 export interface Comment {
   id: string;
+  /** Conta de quem comentou (para a foto e o link do perfil). */
+  authorId?: string;
   name: string;
   text: string;
 }

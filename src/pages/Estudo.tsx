@@ -5,7 +5,7 @@ import type { LessonDayKey } from "../types";
 import { saveAnswer, setStudyDone, useAppState } from "../data/store";
 import { licao } from "../data/licao";
 import { BackButton } from "../components/BackButton";
-import { Avatar } from "../components/Avatar";
+import { PersonAvatar } from "../components/Avatar";
 import { Switch } from "../components/Switch";
 import { attempt, toast } from "../components/Toast";
 import { todayLessonKey } from "../utils";
@@ -107,7 +107,7 @@ export default function Estudo() {
             {others.map((a) => (
               <div key={a.id} className="card sm" style={{ padding: "12px 14px" }}>
                 <div className="row" style={{ gap: 8 }}>
-                  <Avatar ini={a.ini} color={a.color} size={26} fontSize={10} />
+                  <PersonAvatar id={a.authorId || null} name={a.name} color={a.color} size={26} fontSize={10} link={!!a.authorId} />
                   <span style={{ fontWeight: 700, fontSize: 13 }}>{a.authorId === s.user.id ? `${a.name} (você)` : a.name}</span>
                 </div>
                 <p style={{ margin: "6px 0 0", fontSize: 14, lineHeight: 1.45, color: "var(--text-body)" }}>{a.text}</p>

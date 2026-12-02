@@ -3,8 +3,9 @@ import { Link, useParams } from "react-router-dom";
 import { Check } from "lucide-react";
 import { rootCall, useCan } from "../../data/store";
 import { toast } from "../../components/Toast";
-import { ANS, avatarColor, fmt, ini, Letter, POINTS_LABEL, RootLogo, Stage, useCountdown, useRootGame, type RootGame } from "./common";
+import { ANS, avatarColor, fmt, Letter, POINTS_LABEL, RootLogo, Stage, useCountdown, useRootGame, type RootGame } from "./common";
 import { Logo } from "../../components/Logo";
+import { PersonAvatar } from "../../components/Avatar";
 
 const big = { fontFamily: "var(--font-title)", fontWeight: 900 } as const;
 
@@ -122,7 +123,7 @@ function Lobby({ game, action }: { game: RootGame; action: React.ReactNode }) {
       <div style={{ flex: 1, display: "flex", flexWrap: "wrap", alignContent: "flex-start", gap: 12, minHeight: 0, overflow: "hidden" }} aria-live="polite">
         {[...game.players].sort((a, b) => a.joined - b.joined).map((p, i) => (
           <span key={p.device} className="pop" style={{ display: "flex", alignItems: "center", gap: 10, padding: "8px 18px 8px 8px", borderRadius: 28, background: "var(--surface)", fontSize: 20, fontWeight: 700 }}>
-            <span className="avatar" style={{ width: 40, height: 40, background: avatarColor(i), fontSize: 15 }}>{ini(p.nickname)}</span>
+            <PersonAvatar id={p.device} name={p.nickname} color={avatarColor(i)} size={40} fontSize={15} />
             {p.nickname}
           </span>
         ))}
@@ -231,7 +232,7 @@ function Placar({ game, action }: { game: RootGame; action: React.ReactNode }) {
         {game.players.slice(0, 5).map((p, i) => (
           <li key={p.device} className="slide-in" style={{ height: 76, borderRadius: 20, background: i === 0 ? "var(--lime)" : "var(--surface)", color: i === 0 ? "var(--on-lime)" : "var(--text)", display: "flex", alignItems: "center", gap: 20, padding: "0 24px", animationDelay: `${i * 0.1}s` }}>
             <span style={{ ...big, width: 40, fontSize: 30 }}>{i + 1}</span>
-            <span className="avatar" style={{ width: 48, height: 48, background: avatarColor(i), fontSize: 17 }}>{ini(p.nickname)}</span>
+            <PersonAvatar id={p.device} name={p.nickname} color={avatarColor(i)} size={48} fontSize={17} />
             <span style={{ flex: 1, fontSize: 26, fontWeight: 800 }}>{p.nickname}</span>
             {p.streak > 1 && <span style={{ fontSize: 15, fontWeight: 800, padding: "6px 12px", borderRadius: 14, background: "var(--bg)", color: "var(--root-orange)" }}>{p.streak} seguidas</span>}
             <span style={{ ...big, fontSize: 30 }}>{fmt(p.score)}</span>
@@ -267,7 +268,9 @@ function Podio({ game, action }: { game: RootGame; action: React.ReactNode }) {
         {order.map(({ p, pos, h, bg, ring, delay, who }, i) => (
           <li key={pos} style={{ width: 280, display: "flex", flexDirection: "column", alignItems: "center", gap: 10, visibility: p ? "visible" : "hidden" }} aria-label={p ? `${pos}º lugar: ${p.nickname}, ${p.score} pontos` : undefined}>
             <div className="drop-in" style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 6, animationDelay: who }}>
-              <span className="avatar" style={{ width: 84, height: 84, background: avatarColor(i + 1), border: `4px solid ${ring}`, fontFamily: "var(--font-title)", fontWeight: 900, fontSize: 28 }}>{p ? ini(p.nickname) : ""}</span>
+              <span style={{ borderRadius: "50%", border: `4px solid ${ring}`, display: "inline-flex" }}>
+                {p ? <PersonAvatar id={p.device} name={p.nickname} color={avatarColor(i + 1)} size={84} fontSize={28} /> : <span style={{ width: 84, height: 84 }} />}
+              </span>
               <span style={{ fontSize: 26, fontWeight: 800 }}>{p?.nickname}</span>
               <span style={{ fontSize: 18, fontWeight: 700, color: "var(--text-3)" }}>{p ? fmt(p.score) : 0} pts</span>
             </div>

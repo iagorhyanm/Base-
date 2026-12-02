@@ -3,9 +3,8 @@ import { useNavigate, useParams } from "react-router-dom";
 import { Search, Trash2 } from "lucide-react";
 import { callServer, useAppState } from "../../data/store";
 import { BackButton } from "../../components/BackButton";
-import { Avatar } from "../../components/Avatar";
+import { PersonAvatar } from "../../components/Avatar";
 import { attempt, toast } from "../../components/Toast";
-import { initials } from "../../utils";
 
 type Pessoa = { id: string; name: string; city: string; bairro: string; pg: string; avatarColor: string };
 
@@ -89,7 +88,7 @@ export default function GrupoEditor() {
             <li key={p.id}>
               <label className="card sm row" style={{ gap: 12, cursor: "pointer", border: sel.has(p.id) ? "1.5px solid var(--lime)" : "1.5px solid transparent" }}>
                 <input type="checkbox" checked={sel.has(p.id)} onChange={() => toggle(p.id)} style={{ width: 22, height: 22, accentColor: "var(--lime)" }} />
-                <Avatar ini={initials(p.name)} color={p.avatarColor} size={36} />
+                <PersonAvatar id={p.id} name={p.name} color={p.avatarColor} size={36} />
                 <span className="grow">
                   <span style={{ display: "block", fontWeight: 700 }}>{p.name}</span>
                   <span className="small muted">{[p.bairro, p.city].filter(Boolean).join(", ")}{p.pg ? ` · ${p.pg}` : ""}</span>

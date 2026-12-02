@@ -3,7 +3,7 @@ import { HandHeart } from "lucide-react";
 import { addPrayer, prayersThisWeek, toggleAnswered, togglePraying, useAppState } from "../data/store";
 import { BackButton } from "../components/BackButton";
 import { RevealCard } from "../components/envelope/RevealCard";
-import { Avatar } from "../components/Avatar";
+import { PersonAvatar } from "../components/Avatar";
 import { Modal } from "../components/Modal";
 import { attempt } from "../components/Toast";
 import { timeAgo } from "../utils";
@@ -56,7 +56,7 @@ export default function Oracao() {
         {s.prayers.map((r) => (
           <article key={r.id} className="card">
             <div className="row">
-              <Avatar ini={r.ini} color={r.color} size={34} fontSize={12} />
+              <PersonAvatar id={r.authorId || null} name={r.name} color={r.color} size={34} fontSize={12} link={!!r.authorId} />
               <div className="grow">
                 <div style={{ fontWeight: 700, fontSize: 14 }}>{r.name}{r.authorId === s.user.id && " (você)"}</div>
                 <div className="small muted">{r.pg ? `${r.pg} · ` : ""}{timeAgo(r.createdAt)}</div>

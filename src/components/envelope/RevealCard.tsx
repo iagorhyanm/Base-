@@ -4,6 +4,7 @@ import { Modal } from "../Modal";
 import { ScratchCard } from "./ScratchCard";
 import { attempt, toast } from "../Toast";
 import { scratchDraw, sendNote } from "../../data/store";
+import { fileUrl } from "../../data/api";
 import type { PrayerDraw } from "../../types";
 import { initials } from "../../utils";
 
@@ -28,7 +29,7 @@ export function RevealCard({ draw, animate = true }: { draw: PrayerDraw; animate
       >
         {a ? (
           <div className="row" style={{ height: "100%", gap: 12, padding: "0 16px" }}>
-            <span style={{ border: "3px solid #3B6D11", borderRadius: "50%" }}><Avatar ini={initials(a.nickname)} color={a.avatarColor} image={a.avatarUrl} size={48} /></span>
+            <span style={{ border: "3px solid #3B6D11", borderRadius: "50%" }}><Avatar ini={initials(a.nickname)} color={a.avatarColor} image={fileUrl(a.avatarUrl)} size={48} /></span>
             <span style={{ display: "flex", flexDirection: "column" }}>
               <span style={{ fontFamily: "var(--font-title)", fontWeight: 900, fontSize: 22, lineHeight: 1, color: "#173404" }}>{a.nickname}</span>
               {a.pg && <span style={{ fontSize: 12, fontWeight: 600, color: "#3B6D11", marginTop: 4 }}>{a.pg}</span>}

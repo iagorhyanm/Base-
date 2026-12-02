@@ -23,6 +23,7 @@ export interface CheckinCode {
 
 export interface Attempt {
   id: string;
+  device?: string;
   name: string;
   at: number;
   result: "ok" | "longe" | "fora_do_horario" | "repetido" | "qr_expirado";
