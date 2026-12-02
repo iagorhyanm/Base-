@@ -8,6 +8,8 @@
  *   VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT  notificações push
  *   ALLOWED_ORIGINS endereços do app separados por vírgula (ex.: https://base.bylab21.com)
  *   PORT            porta (a Hostinger define sozinha)
+ *   CANVA_CLIENT_ID, CANVA_CLIENT_SECRET, CANVA_REDIRECT_URI, APP_URL
+ *                   integração com o Canva (opcional; veja server/canva.js e o README)
  *
  * Rotas:
  *   GET  /api/health
@@ -15,12 +17,14 @@
  *   GET  /api/stream?after=N tempo real (Server-Sent Events)
  *   POST /api/files          envia uma imagem (corpo = bytes da imagem)
  *   GET  /api/files/:id      mostra a imagem
+ *   /api/canva/*             importar design do Canva pelo link (server/canva.js)
  */
 import { createServer } from "node:http";
 import { createHash, createHmac, randomBytes, scrypt, timingSafeEqual } from "node:crypto";
 import webpush from "web-push";
 import { createCore, ApiError, newId } from "../shared/core.js";
 import { createMysqlStore } from "./mysql-store.js";
+import { createCanva } from "./canva.js";
 
 const env = process.env;
 // Segredo que assina os QR Codes de check-in. Fica só aqui no servidor (variável CHECKIN_SECRET).
@@ -31,6 +35,7 @@ const ORIGINS = (env.ALLOWED_ORIGINS || "https://base.bylab21.com,http://localho
 // Sem "await" no topo: a Hostinger (LiteSpeed) carrega este arquivo com require().
 let store;
 let core;
+let canva;
 const ready = (async () => {
   store = await createMysqlStore({
     host: env.DB_HOST || "127.0.0.1",
@@ -49,6 +54,7 @@ const ready = (async () => {
     onNotification: (doc) => sendPush(doc).catch((e) => console.error("push:", e.message)),
   });
   await core.ensureSeed();
+  canva = createCanva({ store, core, env, readBody, send });
   lastVersion = await store.latestVersion();
 })();
 ready.catch((e) => console.error("Falha ao abrir o banco:", e));
@@ -220,6 +226,8 @@ const server = createServer(async (req, res) => {
       res.writeHead(200, { "content-type": f.mime, "cache-control": "public, max-age=31536000, immutable" });
       return res.end(f.body);
     }
+
+    if (path.startsWith("/canva/") && (await canva(req, res, path, url))) return;
 
     send(res, 404, { error: "Rota desconhecida." });
   } catch (e) {

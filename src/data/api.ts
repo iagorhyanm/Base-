@@ -206,3 +206,24 @@ export function onChanges(cb: (topics: string[]) => void) {
   };
   startStream();
 }
+
+// ---------------------------------------------------------------- integração com o Canva
+
+/** Rotas /api/canva/* do servidor (só existem com a integração configurada). */
+export async function canvaCall<T = unknown>(path: string, body?: Record<string, unknown>): Promise<T> {
+  if (MODE === "demo") throw new CallError(400, "A importação do Canva só funciona com o servidor da Base.");
+  const ident = getIdentity();
+  let res: Response;
+  try {
+    res = await fetch(`${API_URL}/api/canva/${path}`, {
+      method: body ? "POST" : "GET",
+      headers: { "content-type": "application/json", ...(ident ? { "x-device-id": ident.id, "x-device-key": ident.token } : {}) },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+  } catch {
+    throw new CallError(0, "Sem internet. Tente de novo.");
+  }
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) throw new CallError(res.status, json.error || "O Canva não respondeu. Tente de novo.");
+  return json.result as T;
+}

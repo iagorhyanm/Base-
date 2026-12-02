@@ -504,7 +504,7 @@ a.card.outline:hover { background: var(--surface); }
 .proj-black { position: absolute; inset: 0; background: #000; opacity: 0; pointer-events: none; transition: opacity 0.4s ease; display: flex; align-items: flex-end; justify-content: flex-end; padding: 24px 32px; z-index: 5; }
 .proj-black.on { opacity: 1; pointer-events: auto; }
 .proj-black span { color: #2a2a2a; font-size: 14px; }
-.proj-hud { position: absolute; left: 0; right: 0; bottom: 0; z-index: 6; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 20px; background: linear-gradient(transparent, rgba(0, 0, 0, 0.75)); font-size: 14px; color: var(--text-2); transition: opacity 0.3s ease; }
+.proj-hud { position: absolute; left: 0; right: 0; top: 0; z-index: 6; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 20px; background: linear-gradient(rgba(0, 0, 0, 0.75), transparent); font-size: 14px; color: var(--text-2); transition: opacity 0.3s ease; }
 .proj-idle .proj-hud { opacity: 0; pointer-events: none; }
 .proj-slide { position: absolute; inset: 0; background: #000; }
 .proj-slide img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; opacity: 0; transition: opacity 0.35s ease; }
@@ -619,3 +619,13 @@ a.card.outline:hover { background: var(--surface); }
 .et-reduce .et-env, .et-reduce .et-env.swirl, .et-reduce .et-env.deal { transition: opacity 0.6s ease; }
 .et-reduce .et-msg { animation: proj-fade 0.6s ease both; }
 @media (prefers-reduced-motion: reduce) { .et-dust { display: none; } }
+
+/* ---------------------------------------------------------------- apresentações */
+.slide-new { gap: 14px; align-items: center; text-align: left; width: 100%; border: 1.5px solid var(--line); }
+.slide-prev { width: 100%; aspect-ratio: 16 / 9; border-radius: 14px; background: #000; display: block; }
+.slide-strip { gap: 6px; overflow-x: auto; padding-bottom: 4px; }
+.slide-chip { flex-shrink: 0; width: 52px; height: 36px; border-radius: 8px; border: 2px solid transparent; font-weight: 900; font-size: 13px; }
+.slide-chip.on { border-color: var(--text); }
+.slide-chip.add { background: transparent; border: 1.5px dashed var(--mid); color: var(--lime); display: flex; align-items: center; justify-content: center; }
+.slide-cor { width: 40px; height: 40px; border-radius: 20px; border: 2px solid var(--line); }
+.slide-cor.on { outline: 3px solid var(--text); outline-offset: 2px; }

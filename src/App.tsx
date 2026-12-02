@@ -38,6 +38,7 @@ const CheckinImprimir = lazy(() => import("./pages/checkin/CheckinImprimir"));
 const Checkin = lazy(() => import("./pages/checkin/Checkin"));
 const Projecao = lazy(() => import("./pages/telao/Projecao"));
 const Controle = lazy(() => import("./pages/telao/Controle"));
+const Slides = lazy(() => import("./pages/slides/Slides"));
 const Carregando = () => <p className="px muted" style={{ padding: 40 }}>Carregando...</p>;
 
 const COM_BARRA = ["/", "/agenda", "/licao", "/perfil"];
@@ -70,7 +71,7 @@ export default function App() {
   const podeRoot = useCan("root");
   const podeCheckin = useCan("checkin");
   const podeTelao = useCan("telao");
-  const isControle = pathname === "/controle";
+  const isControle = pathname === "/controle" || pathname === "/slides";
   // Tablet e computador: menu lateral; computador largo: coluna da direita.
   const wide = useMedia("(min-width: 768px)");
   const desk = useMedia("(min-width: 1360px)");
@@ -185,7 +186,7 @@ export default function App() {
       <div className="app">
         {podeTelao ? (
           <Suspense fallback={<Carregando />}>
-            <Controle />
+            {pathname === "/slides" ? <Slides /> : <Controle />}
           </Suspense>
         ) : (
           <main className="px stack" style={{ minHeight: "100dvh", justifyContent: "center", alignItems: "center", textAlign: "center" }}>

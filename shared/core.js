@@ -1233,7 +1233,7 @@ export function createCore(store, opts) {
 
   async function presentationView(p) {
     if (!p || p.col !== "presentations") return null;
-    return { id: p.id, title: p.data.title, source: p.data.source, slides: p.data.slides ?? [], created: p.created, createdBy: p.data.createdByName ?? "" };
+    return { id: p.id, title: p.data.title, source: p.data.source, slides: p.data.slides ?? [], base: p.data.base ?? null, created: p.created, createdBy: p.data.createdByName ?? "" };
   }
 
   /** O que o telão mostra agora (o conteúdo do modo escolhido). */
@@ -1406,7 +1406,8 @@ export function createCore(store, opts) {
             const m = await store.getDoc(refs.envelope);
             if (m?.data.status !== "live") await ops.liveReopen(act, { id: refs.envelope });
           }
-          s = await setScreenState(s, { refs, step: 0 });
+          // Slides: volta no slide em que a apresentação parou.
+          s = await setScreenState(s, { refs, step: st.mode === "slides" ? st.slideSteps?.[refs.slides] ?? 0 : 0 });
           break;
         }
         case "next":

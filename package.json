@@ -14,6 +14,7 @@
     "leaflet": "^1.9.4",
     "lucide-react": "^0.468.0",
     "mysql2": "^3.26.0",
+    "pdfjs-dist": "^4.10.38",
     "qr-scanner": "^1.4.2",
     "qrcode": "^1.5.4",
     "react": "^19.1.0",

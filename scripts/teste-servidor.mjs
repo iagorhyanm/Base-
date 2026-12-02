@@ -118,6 +118,10 @@ const live1 = await coord.call("live");
 ok(live1.prayer.letters === 3 && live1.prayer.list.every((l) => !("device" in l) && !("name" in l)), "coordenador vê 3 pedidos sem nome");
 await coord.call("letterHide", { id: live1.prayer.list.find((l) => l.text === "Pedido inadequado").id, hidden: true });
 await coord.call("prayerPhase", { momentId: mid, phase: "sorteio" });
+// O pedido só chega no fim da animação do telão (revealAt = sorteio + 8 s).
+const cedo = await ana.call("live");
+ok(cedo.prayer.draw === null && cedo.prayer.revealAt - cedo.prayer.drawnAt === 8000, "pedido sorteado só chega na hora do OLHA SEU CELULAR");
+await new Promise((r) => setTimeout(r, Math.max(0, cedo.prayer.revealAt - Date.now()) + 300));
 const la = await ana.call("live"), lb = await bia.call("live"), lc = await caio.call("live");
 ok(la.prayer.draw.text === "Pedido da Bia" && lb.prayer.draw.text === "Pedido da Ana", "Ana e Bia trocaram (ninguém recebe o próprio)");
 ok(lc.prayer.draw === null && lc.prayer.sent, "pedido ocultado fica fora do sorteio");

@@ -58,6 +58,8 @@ Veja `.env.example`.
 | Servidor | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | Chaves das notificações push (gere com `npx web-push generate-vapid-keys`). |
 | Servidor | `ALLOWED_ORIGINS` | Endereços do app que podem chamar o servidor. |
 | Servidor | `CHECKIN_SECRET` | Segredo que assina os QR Codes de check-in (texto aleatório longo). Se mudar, os QR impressos param de valer. |
+| App | `VITE_CANVA_ENABLED` | `true` mostra a opção "Link do Canva" em Apresentações. Opcional. |
+| Servidor | `CANVA_CLIENT_ID`, `CANVA_CLIENT_SECRET`, `CANVA_REDIRECT_URI`, `APP_URL` | Integração com o Canva (veja "Slides do Canva por link"). Opcional. |
 
 As variáveis `VITE_*` entram no app na hora do build: depois de mudar, publique de novo. A senha do banco fica só nas variáveis do servidor na Hostinger, nunca no repositório.
 
@@ -84,10 +86,59 @@ As variáveis `VITE_*` entram no app na hora do build: depois de mudar, publique
   - **Notificar:** manda notificação para toda a Base ou para quem tem uma tag.
   - **Limpeza** (só Diretoria): apaga feed, stories, agenda, oração, grupos, momentos ao vivo, Base Root, respostas, notificações ou contas antigas. Para confirmar, é preciso digitar a palavra que aparece na tela.
 
-## Telão
+## Telão e controle remoto
 
-- **Momentos ao vivo:** abra `/telao` no computador do projetor. Não precisa de conta.
-- **Base Root:** quando o coordenador toca em **Iniciar ao vivo**, o telão abre em `/root/telao/:id`. Para comandar o jogo, o computador precisa estar com uma conta que tenha acesso ao Base Root. O coordenador avança com os botões ou com **espaço** / **→**.
+Toda a projeção é comandada pelo celular. O computador só abre um link e fica em tela cheia; ninguém precisa clicar nele durante a programação.
+
+**Parear (uma vez por computador):**
+1. No computador do projetor, abra **`base.bylab21.com/telao`** e clique em **Tela cheia** (o botão aparece ao mexer o mouse). Não precisa de conta.
+2. O telão mostra um **código de 4 dígitos** e um QR.
+3. No celular, com uma conta que tenha a tag **Telão** (Diretoria, Coordenador e Professor já têm), abra **Perfil › Controle remoto** (ou `/controle`) e digite o código ou toque em **Ler o QR do telão**.
+
+O computador guarda a sala ("Sala da Base"): se a página recarregar, o telão volta exatamente para o que estava mostrando. Se a Direção apagar os dados do telão, ele gera um código novo.
+
+**No controle:**
+- **Modos:** Tela inicial (logo e aviso do dia), Slides, Base Root, Enquete, Envelope de oração e Check-in QR. O modo no ar aparece marcado "NO TELÃO".
+- **Voltar / Avançar** (botões grandes embaixo, com vibração):
+  - Slides: slide anterior ou próximo.
+  - Base Root: próxima etapa (lobby, pergunta, resultado, placar, pódio). O jogo só anda para a frente.
+  - Enquete: Avançar encerra a votação; Voltar reabre.
+  - Envelope: próxima fase (coleta, sorteio, revelação).
+- **Base Root:** escolha um quiz e toque em **Liberar no telão e nos celulares**. Abre o lobby no telão e o convite nos celulares.
+- **Enquete:** escolha uma enquete já feita ou crie uma rápida (pergunta e 2 a 4 opções). Dá para esconder o resultado no telão.
+- **Tela preta:** pausa a projeção.
+- **Vários professores:** mais de um pode parear, mas só um controla por vez. Os outros veem "Controlado por [nome]" e o botão **Assumir controle**.
+- A tela do celular fica acesa enquanto o controle está aberto (onde o navegador permite).
+
+O quiz, a pergunta aberta e o aviso lançados pela tela **Ao vivo** aparecem no telão quando o modo **Enquete** está no ar. O telão antigo do Base Root (`/root/telao/:id`) continua funcionando.
+
+## Apresentações (slides)
+
+Toda apresentação vira uma lista de imagens 1920×1080, uma por slide, para o controle passar slide por slide. Abra **`/slides`** (ou, no controle, Slides › **Nova apresentação**).
+
+- **Slides da Base:** editor simples no app (título, subtítulo e cor).
+- **PDF:** o PowerPoint e o Canva exportam PDF. A conversão acontece no próprio navegador de quem envia, com o progresso na tela ("Convertendo slide 3 de 12"). Não usa nada da Hostinger.
+  - PowerPoint: **Arquivo › Exportar › PDF**.
+  - Canva: **Compartilhar › Baixar › PDF padrão**.
+- **Arquivo .pptx direto não é aceito:** a hospedagem da Hostinger não roda LibreOffice. O app explica como salvar em PDF.
+- Animações e vídeos de dentro do PowerPoint ou do Canva não passam.
+
+### Slides do Canva por link (opcional)
+
+Com a integração ligada, o professor conecta a conta do Canva uma vez, cola o link do design e o app importa as páginas (Canva Connect API, um PNG por página). O token do Canva fica só no servidor.
+
+1. Entre em [canva.com/developers](https://www.canva.com/developers) e crie uma integração (**Your integrations › Create an integration**).
+2. Em **Scopes**, marque `design:meta:read` e `design:content:read`.
+3. Em **Authentication › Redirect URLs**, adicione `https://api-base.bylab21.com/api/canva/callback`.
+4. Copie o **Client ID** e gere o **Client secret**.
+5. Nas variáveis do **servidor** na Hostinger, coloque:
+   - `CANVA_CLIENT_ID`
+   - `CANVA_CLIENT_SECRET`
+   - `CANVA_REDIRECT_URI=https://api-base.bylab21.com/api/canva/callback`
+   - `APP_URL=https://base.bylab21.com`
+6. Nas variáveis do **app**, coloque `VITE_CANVA_ENABLED=true` e publique de novo.
+
+Sem essas variáveis, a opção do Canva some e o caminho do PDF continua valendo. Antes de abrir para outras contas além da sua equipe, o Canva pode pedir que a integração passe por revisão.
 
 ## Base Root: como criar um quiz
 
@@ -112,6 +163,7 @@ O coordenador lança **Envelope de oração** no Painel Ao Vivo e comanda as 3 f
 
 1. **Coleta:** cada jovem abre o envelope, escreve o pedido (anônimo) e escolhe se o nome é revelado no sábado seguinte. O painel mostra os pedidos **sem nome**, com "ocultar" para tirar algo inadequado.
 2. **Sorteio:** o servidor entrega a cada pessoa o pedido de outra, nunca o próprio. Os pedidos ocultados ficam de fora. O pedido recebido fica salvo em **Mural de oração › Meus pedidos de oração**.
+   - **No telão** (modo Envelope de oração no controle): cada pedido enviado sobe no telão. No sorteio, os envelopes se juntam, embaralham e explodem para fora da tela; no "OLHA SEU CELULAR!" cada celular recebe o envelope no mesmo instante. O servidor sorteia no começo da animação, mas só entrega o pedido 8 s depois, pelo relógio do servidor.
 3. **Revelação (sábado seguinte):** no painel, em **Envelopes salvos**, toque em **Reabrir** e depois em **Liberar raspadinha pra todos**. Cada jovem raspa a área dourada para descobrir quem escreveu, ou vê a mensagem de anonimato. O painel mostra quantos já descobriram.
 
 ## Check-in por QR Code e pontos
@@ -136,3 +188,8 @@ Em **`src/data/licao.ts`**: número, título, verso para memorizar, os 6 dias de
 ## Acessibilidade e movimento
 
 Todas as animações (card ao vivo, envelope, raspadinha, pódio, confete) respeitam `prefers-reduced-motion`. Com movimento reduzido, elas aparecem sem giro e sem confete. A raspadinha também tem um botão "Revelar sem raspar" para leitores de tela.
+
+## Testar telão e celulares
+
+- **No computador:** rode em modo demo (`npm run dev`, sem `VITE_API_URL`). Abra `/telao` numa aba e `/controle` em outra (cada aba é um aparelho; a primeira conta criada é Diretoria). Use outras abas para os jovens votarem ou mandarem pedidos no Envelope.
+- **Com o servidor:** abra `/telao` no computador e `/controle` no celular. Para o envelope, use 3 celulares (ou abas anônimas) com contas diferentes enviando pedidos.
