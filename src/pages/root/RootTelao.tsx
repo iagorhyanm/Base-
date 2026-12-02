@@ -50,11 +50,7 @@ export default function RootTelao() {
   return (
     <>
       <Stage label="Telão do Base Root">
-        {game.status === "lobby" && <Lobby game={game} action={btn("COMEÇAR O JOGO")} />}
-        {game.status === "question" && <Pergunta game={game} action={coord ? btn("Fechar pergunta") : null} />}
-        {game.status === "result" && <Resultado game={game} action={btn("Ver placar")} />}
-        {game.status === "leaderboard" && <Placar game={game} action={btn(game.index >= game.total - 1 ? "Ver pódio" : "Próxima pergunta")} />}
-        {game.status === "podium" && <Podio game={game} action={btn("Encerrar")} />}
+        <RootScreens game={game} btn={btn} coord={coord} />
         {game.status === "ended" && (
           <div style={{ height: "100%", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 24 }}>
             <RootLogo size={80} />
@@ -68,6 +64,23 @@ export default function RootTelao() {
           </span>
         )}
       </Stage>
+    </>
+  );
+}
+
+/**
+ * As telas do jogo (lobby, pergunta, resultado, placar, pódio).
+ * Sem `btn`, ficam sem botões: é o telão comandado pelo controle remoto.
+ */
+export function RootScreens({ game, btn, coord = false }: { game: RootGame; btn?: (label: string) => React.ReactNode; coord?: boolean }) {
+  const b = (label: string) => (btn ? btn(label) : null);
+  return (
+    <>
+      {game.status === "lobby" && <Lobby game={game} action={b("COMEÇAR O JOGO")} />}
+      {game.status === "question" && <Pergunta game={game} action={coord ? b("Fechar pergunta") : null} />}
+      {game.status === "result" && <Resultado game={game} action={b("Ver placar")} />}
+      {game.status === "leaderboard" && <Placar game={game} action={b(game.index >= game.total - 1 ? "Ver pódio" : "Próxima pergunta")} />}
+      {game.status === "podium" && <Podio game={game} action={b("Encerrar")} />}
     </>
   );
 }
@@ -115,7 +128,7 @@ function Lobby({ game, action }: { game: RootGame; action: React.ReactNode }) {
         ))}
       </div>
       <div className="row" style={{ justifyContent: "space-between" }}>
-        <span style={{ fontSize: 16, color: "var(--text-2)" }}>Espaço ou → avança</span>
+        <span style={{ fontSize: 16, color: "var(--text-2)" }}>{action ? "Espaço ou → avança" : ""}</span>
         {action}
       </div>
     </div>

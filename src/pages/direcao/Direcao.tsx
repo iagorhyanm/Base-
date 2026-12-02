@@ -413,6 +413,7 @@ const CATEGORIAS: { k: string; l: string; d: string }[] = [
   { k: "root", l: "Base Root", d: "Quizzes, jogos, jogadores e respostas" },
   { k: "checkin", l: "Check-ins", d: "QR Codes de check-in e quem fez check-in" },
   { k: "pontos", l: "Pontos", d: "O livro de pontos de todo mundo (zera os rankings)" },
+  { k: "telao", l: "Telão e apresentações", d: "Salas pareadas e apresentações de slides" },
   { k: "licao", l: "Respostas da lição", d: "O que cada um respondeu no estudo do dia" },
   { k: "notificacoes", l: "Notificações", d: "A lista do sininho de todo mundo" },
   { k: "contasTeste", l: "Contas de teste antigas", d: "Aparelhos da versão de teste, sem e-mail" },

@@ -244,6 +244,15 @@ export const onRootChange = (fn: () => void) => {
   };
 };
 
+/** Quem quer saber de qualquer mudança, pelo nome da coleção (telão e controle remoto). */
+const topicListeners = new Set<(topics: string[]) => void>();
+export const onTopics = (fn: (topics: string[]) => void) => {
+  topicListeners.add(fn);
+  return () => {
+    topicListeners.delete(fn);
+  };
+};
+
 /** Quem quer saber de mudanças nos grupos (lista de grupos, conversa aberta). */
 const groupListeners = new Set<() => void>();
 export const onGroupsChange = (fn: () => void) => {
@@ -288,6 +297,7 @@ async function startSession() {
   ready = true;
   emit();
   onChanges((topics) => {
+    topicListeners.forEach((l) => l(topics));
     const gs = topics.includes("*") ? ALL : [...new Set(topics.flatMap((t) => TOPIC_GROUPS[t] ?? []))];
     if (gs.length) refresh(gs);
     if (topics.includes("prayer_praying")) refreshCounters();
@@ -421,7 +431,7 @@ export function useOnlineCount() {
 
 // ---------------------------------------------------------------- permissões (pelas tags da conta)
 
-export type Perm = "aoVivo" | "envelope" | "root" | "notificar" | "grupos" | "checkin" | "membros" | "tags" | "limpeza";
+export type Perm = "aoVivo" | "envelope" | "root" | "notificar" | "grupos" | "checkin" | "telao" | "membros" | "tags" | "limpeza";
 
 /** A conta pode fazer isso? (as permissões vêm das tags, definidas no dashboard da Direção) */
 export const can = (perm: Perm, s: AppState = state) => s.user.perms.includes(perm);
@@ -718,6 +728,7 @@ export async function startTelao() {
     /* tenta de novo */
   }
   onChanges((topics) => {
+    topicListeners.forEach((l) => l(topics));
     if (topics.some((t) => ["live_moments", "live_responses", "*"].includes(t))) {
       call("live").then((l) => {
         raw.live = l as typeof raw.live;

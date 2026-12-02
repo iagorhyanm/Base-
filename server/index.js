@@ -132,8 +132,10 @@ function readBody(req, limit) {
 // Funciona mesmo que a Hostinger rode mais de um processo do servidor.
 const streams = new Set();
 let lastVersion = 0;
-setInterval(async () => {
-  if (!streams.size || !store) return;
+let ticking = false;
+async function tick() {
+  if (ticking || !streams.size || !store) return;
+  ticking = true;
   try {
     const ch = await store.changesAfter(lastVersion);
     if (ch.version !== lastVersion) {
@@ -142,8 +144,11 @@ setInterval(async () => {
     }
   } catch {
     /* tenta de novo */
+  } finally {
+    ticking = false;
   }
-}, 400);
+}
+setInterval(tick, 400);
 setInterval(() => {
   for (const s of streams) s.res.write(`: ping ${Date.now()}\n\n`);
 }, 15_000);
@@ -176,7 +181,10 @@ const server = createServer(async (req, res) => {
       const raw = await readBody(req, 2_000_000);
       const args = raw.length ? JSON.parse(raw.toString("utf8")) : {};
       const result = await fn(ctx, args);
-      return send(res, 200, { result, now: Date.now() });
+      send(res, 200, { result, now: Date.now() });
+      // Avisa na hora os aparelhos ligados neste processo (o controle remoto fica mais rápido).
+      tick();
+      return;
     }
 
     if (req.method === "GET" && path === "/stream") {

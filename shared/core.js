@@ -32,12 +32,13 @@ export const PERMS = {
   checkin: "Criar QR Codes de check-in e ver quem chegou",
   membros: "Ver o painel de membros",
   tags: "Dar tags aos membros e editar as tags",
+  telao: "Controlar o telão pelo celular (slides, Base Root, enquete, envelope e check-in) e enviar apresentações",
 };
 export const ALL_PERMS = [...Object.keys(PERMS), "limpeza"];
 const DEFAULT_TAGS = [
   { key: "diretoria", name: "Diretoria", color: "#C8F169", perms: ALL_PERMS, system: true, sort: 1 },
-  { key: "coordenador", name: "Coordenador", color: "#6CC4E8", perms: ["aoVivo", "envelope", "root", "grupos", "checkin", "notificar", "membros"], system: false, sort: 2 },
-  { key: "professor", name: "Professor", color: "#F08A5D", perms: ["root", "grupos", "checkin"], system: false, sort: 3 },
+  { key: "coordenador", name: "Coordenador", color: "#6CC4E8", perms: ["aoVivo", "envelope", "root", "grupos", "checkin", "telao", "notificar", "membros"], system: false, sort: 2 },
+  { key: "professor", name: "Professor", color: "#F08A5D", perms: ["root", "grupos", "checkin", "telao"], system: false, sort: 3 },
 ];
 
 /** Só os dígitos do telefone, sem o 55 do Brasil na frente. */
@@ -591,8 +592,11 @@ export function createCore(store, opts) {
           scratched: draws.filter((d) => d.data.scratchedAt).length,
           sent: !!ctx.device && letters.some((l) => l.device === ctx.device.id),
           draw: null,
+          drawnAt: m.data.drawnAt ?? null,
+          revealAt: m.data.revealAt ?? null,
         };
-        const mine = ctx.device ? draws.find((d) => d.device === ctx.device.id) : null;
+        const delivered = !m.data.revealAt || now() >= m.data.revealAt;
+        const mine = ctx.device && delivered ? draws.find((d) => d.device === ctx.device.id) : null;
         if (mine) out.prayer.draw = await drawViewFull(mine, m);
         if (can(ctx, "envelope")) out.prayer.list = letters.map((l) => ({ id: l.id, text: l.data.text, hidden: !!l.data.hidden }));
       }
@@ -680,7 +684,8 @@ export function createCore(store, opts) {
         for (const p of pairs) {
           await insert("prayer_draws", p.receiver, m.id, { letterId: p.letter.id, scratchedAt: null }, `prayer_draws:${m.id}:${p.receiver}`);
         }
-        await patch(m, { phase: "sorteio", drawnAt: now() });
+        // Os celulares só recebem o pedido quando a animação do telão termina ("OLHA SEU CELULAR!").
+        await patch(m, { phase: "sorteio", drawnAt: now(), revealAt: now() + DRAW_SHOW_MS });
       } else if (phase === "revelacao") {
         if (m.data.phase !== "sorteio") fail(409, "Faça o sorteio antes.");
         await patch(m, { phase: "revelacao", status: "live", revealedAt: now() });
@@ -962,6 +967,7 @@ export function createCore(store, opts) {
         notificacoes: ["notifications"],
         checkin: ["checkin_codes", "checkins"],
         pontos: ["points_ledger"],
+        telao: ["screens", "presentations"],
       };
       const done = {};
       for (const cat of categories ?? []) {
@@ -1051,15 +1057,7 @@ export function createCore(store, opts) {
       needPerm(ctx, "checkin");
       const c = await store.getDoc(codeId);
       if (!c || c.col !== "checkin_codes") fail(404, "QR Code não encontrado.");
-      const t = now();
-      const rotate = c.data.rotate && !fixed;
-      const win = rotate ? String(Math.floor(t / CHECKIN_WINDOW)) : "F";
-      const token = `base21:checkin:${c.id}:${win}:${await sign(c.id, win)}`;
-      return {
-        token, rotate, status: codeStatus(c), serverNow: t,
-        nextAt: rotate ? (Math.floor(t / CHECKIN_WINDOW) + 1) * CHECKIN_WINDOW : null,
-        code: { id: c.id, ...c.data },
-      };
+      return checkinTokenFor(c, fixed);
     },
 
     /** Jovem: faz o check-in. Toda a conferência acontece aqui (servidor). */
@@ -1178,6 +1176,390 @@ export function createCore(store, opts) {
     },
   };
 
+  // ------------------------------------------------------------------ telão e controle remoto
+  //
+  // Uma "sala" (screens) é um computador ligado no telão. Ele não tem conta: guarda uma
+  // chave secreta no navegador e só lê o que o professor que pareou mandou mostrar.
+  // O celular do professor (tag telao) pareia pelo código de 4 dígitos e manda comandos.
+
+  const SCREEN_MODES = ["inicio", "slides", "root", "enquete", "envelope", "checkin"];
+  /** Duração da animação do sorteio no telão; os celulares recebem o pedido no fim dela. */
+  const DRAW_SHOW_MS = 8000;
+  const ONLINE_MS = 45_000;
+
+  const freshState = () => ({ mode: "inicio", refs: {}, step: 0, blackout: false, notice: "", controller: null, controllerName: "", at: now() });
+
+  async function screenByKey(key) {
+    if (!key || String(key).length < 20) fail(401, "Telão não identificado.");
+    const [s] = await store.findDocs("screens", { uniqPrefix: `screens:key:${await opts.sha256(String(key))}` });
+    return s ?? null;
+  }
+  async function screenById(id) {
+    const s = await store.getDoc(String(id ?? ""));
+    if (!s || s.col !== "screens") fail(404, "Telão não encontrado. Pareie de novo.");
+    return s;
+  }
+  /** Ações do controle: quem tem a tag telao comanda os modos pelo telão. */
+  const asController = (ctx) => ({ ...ctx, perms: new Set([...ctx.perms, "root", "envelope", "aoVivo", "checkin"]) });
+
+  /** Resumo da sala para o celular do professor. */
+  function screenInfo(s, ctx) {
+    const st = s.data.state;
+    return {
+      id: s.id, name: s.data.name, code: s.data.code, state: { ...st, refId: st.refs?.[st.mode] ?? null },
+      online: now() - (s.data.seenAt ?? 0) < ONLINE_MS,
+      iControl: st.controller === ctx.device?.id,
+      serverNow: now(),
+    };
+  }
+
+  async function pollView(m) {
+    if (!m || m.col !== "live_moments") return null;
+    const responses = await store.findDocs("live_responses", { ref: m.id });
+    const counts = (m.data.options ?? []).map((_, i) => responses.filter((r) => r.data.option === i).length);
+    return { id: m.id, question: m.data.question, options: m.data.options ?? [], counts, total: responses.length, status: m.data.status, showResults: m.data.showResults !== false, kind: m.data.kind };
+  }
+
+  async function envelopeView(m) {
+    if (!m || m.col !== "live_moments" || m.data.kind !== "oracao") return null;
+    // Só a quantidade e a ordem de chegada: o telão não sabe de quem é cada envelope.
+    const letters = (await store.findDocs("prayer_letters", { ref: m.id })).filter((l) => !l.data.hidden);
+    return {
+      id: m.id, title: m.data.question, phase: m.data.phase, status: m.data.status,
+      letters: letters.map((l) => ({ id: l.id, at: l.created })),
+      drawnAt: m.data.drawnAt ?? null, revealAt: m.data.revealAt ?? null,
+    };
+  }
+
+  async function presentationView(p) {
+    if (!p || p.col !== "presentations") return null;
+    return { id: p.id, title: p.data.title, source: p.data.source, slides: p.data.slides ?? [], created: p.created, createdBy: p.data.createdByName ?? "" };
+  }
+
+  /** O que o telão mostra agora (o conteúdo do modo escolhido). */
+  async function screenContent(s) {
+    const st = s.data.state;
+    const ref = st.refs?.[st.mode];
+    const doc = ref ? await store.getDoc(ref) : null;
+    if (st.mode === "slides") return { presentation: await presentationView(doc) };
+    if (st.mode === "root") return { gameId: doc && doc.col === "root_games" && doc.data.status !== "ended" ? doc.id : null };
+    if (st.mode === "enquete") return { poll: await pollView(doc) };
+    if (st.mode === "envelope") return { envelope: await envelopeView(doc) };
+    if (st.mode === "checkin") {
+      if (!doc || doc.col !== "checkin_codes") return { checkin: null };
+      const ok = (await store.findDocs("checkins", { ref: doc.id })).filter((x) => x.data.result === "ok").sort((a, b) => b.created - a.created);
+      return { checkin: { ...(await checkinTokenFor(doc, false)), okCount: ok.length, recent: ok.slice(0, 3).map((x) => ({ id: x.id, name: x.data.nickname, at: x.created })) } };
+    }
+    return {};
+  }
+
+  async function setScreenState(s, changes) {
+    return patch(s, { state: { ...s.data.state, ...changes, at: now() } });
+  }
+
+  /** Painel do controle: listas para escolher e o resumo do que está no telão. */
+  async function controlPanel(s, ctx) {
+    const st = s.data.state;
+    const ref = st.refs?.[st.mode] ?? null;
+    const doc = ref ? await store.getDoc(ref) : null;
+    const out = { mode: st.mode };
+    const nameOf = async (id) => (await store.getDevice(id))?.nickname ?? "";
+    if (st.mode === "slides") {
+      out.presentations = await Promise.all(
+        (await store.findDocs("presentations", { order: "desc", limit: 50 })).map(async (p) => ({ ...(await presentationView(p)), slides: undefined, count: (p.data.slides ?? []).length, thumb: p.data.slides?.[0] ?? null })),
+      );
+      out.presentation = await presentationView(doc);
+    } else if (st.mode === "root") {
+      const quizzes = await store.findDocs("root_quizzes", { order: "desc" });
+      out.quizzes = [];
+      for (const q of quizzes) {
+        out.quizzes.push({ id: q.id, title: q.data.title || "Quiz sem nome", questions: (q.data.questions ?? []).length, by: q.device === "sistema" ? "Base" : await nameOf(q.device), created: q.created });
+      }
+      if (doc && doc.col === "root_games" && doc.data.status !== "ended") {
+        out.game = { id: doc.id, title: doc.data.title, code: doc.data.code, status: doc.data.status, index: doc.data.index, total: doc.data.questions.length, players: (await store.findDocs("root_players", { ref: doc.id })).length };
+      }
+    } else if (st.mode === "enquete") {
+      const moments = (await store.findDocs("live_moments", { order: "desc", limit: 40 })).filter((m) => m.data.kind === "enquete");
+      out.polls = moments.slice(0, 15).map((m) => ({ id: m.id, question: m.data.question, options: (m.data.options ?? []).length, status: m.data.status, created: m.created }));
+      out.poll = await pollView(doc);
+    } else if (st.mode === "envelope") {
+      const moments = (await store.findDocs("live_moments", { order: "desc", limit: 40 })).filter((m) => m.data.kind === "oracao");
+      out.envelopes = moments.slice(0, 10).map((m) => ({ id: m.id, title: m.data.question, phase: m.data.phase, status: m.data.status, created: m.created }));
+      const env = await envelopeView(doc);
+      out.envelope = env ? { ...env, letters: env.letters.length } : null;
+    } else if (st.mode === "checkin") {
+      out.codes = await ops.checkinCodes(asController(ctx));
+      out.code = out.codes.find((c) => c.id === ref) ?? null;
+    }
+    return out;
+  }
+
+  async function needScreenControl(ctx, id) {
+    needDevice(ctx);
+    needPerm(ctx, "telao");
+    const s = await screenById(id);
+    const st = s.data.state;
+    if (st.controller && st.controller !== ctx.device.id) fail(409, `Controlado por ${st.controllerName || "outra pessoa"}. Toque em "Assumir controle".`);
+    return s;
+  }
+
+  Object.assign(ops, {
+    /** Telão: abre (ou recupera) a sala deste computador pela chave que ele guarda. */
+    async screenOpen(ctx, { key }) {
+      let s = await screenByKey(key);
+      if (!s) {
+        const used = new Set((await store.findDocs("screens", {})).map((x) => x.data.code));
+        let code;
+        for (let i = 0; i < 50; i++) {
+          code = String(1000 + Math.floor(Math.random() * 9000));
+          if (!used.has(code)) break;
+        }
+        s = await insert("screens", "telao", "", { name: "Sala da Base", code, state: freshState(), seenAt: now() }, `screens:key:${await opts.sha256(String(key))}`);
+      }
+      return ops.screenView(ctx, { key });
+    },
+
+    /** Telão: estado atual e o conteúdo do modo. Também marca o telão como ligado. */
+    async screenView(ctx, { key }) {
+      let s = (await screenByKey(key)) ?? fail(404, "Sala não encontrada.");
+      if (now() - (s.data.seenAt ?? 0) > 15_000) {
+        // Só marca a hora: não precisa avisar os aparelhos.
+        const data = { ...s.data, seenAt: now() };
+        await store.updateDoc(s.id, data, now());
+        s = { ...s, data };
+      }
+      const st = s.data.state;
+      return {
+        id: s.id, name: s.data.name, code: s.data.code,
+        state: { mode: st.mode, refId: st.refs?.[st.mode] ?? null, step: st.step ?? 0, blackout: !!st.blackout, notice: st.notice ?? "", controllerName: st.controller ? st.controllerName : "", at: st.at },
+        content: await screenContent(s),
+        serverNow: now(),
+      };
+    },
+
+    /** Celular: pareia com o telão pelo código de 4 dígitos. */
+    async screenPair(ctx, { code }) {
+      const d = needDevice(ctx);
+      needPerm(ctx, "telao");
+      const c = String(code ?? "").replace(/\D/g, "");
+      let s = (await store.findDocs("screens", {})).find((x) => x.data.code === c) ?? fail(404, "Nenhum telão com esse código. Confira o número na tela do computador.");
+      if (!s.data.state.controller) s = await setScreenState(s, { controller: d.id, controllerName: d.nickname });
+      return { ...screenInfo(s, ctx), panel: await controlPanel(s, ctx) };
+    },
+
+    /** Celular: estado do telão e o painel do modo atual. */
+    async screenGet(ctx, { id }) {
+      needDevice(ctx);
+      needPerm(ctx, "telao");
+      const s = await screenById(id);
+      return { ...screenInfo(s, ctx), panel: await controlPanel(s, ctx) };
+    },
+
+    /** Celular: assume o controle (os outros passam a ver "Controlado por ..."). */
+    async screenTake(ctx, { id }) {
+      const d = needDevice(ctx);
+      needPerm(ctx, "telao");
+      const s = await setScreenState(await screenById(id), { controller: d.id, controllerName: d.nickname });
+      return { ...screenInfo(s, ctx), panel: await controlPanel(s, ctx) };
+    },
+
+    /** Celular: comando para o telão. */
+    async screenCmd(ctx, { id, cmd, ...a }) {
+      let s = await needScreenControl(ctx, id);
+      const act = asController(ctx);
+      const st = s.data.state;
+      const refs = { ...(st.refs ?? {}) };
+      const ref = refs[st.mode];
+      const doc = ref ? await store.getDoc(ref) : null;
+
+      // Escolhe sozinho o que faz sentido ao entrar num modo sem nada escolhido.
+      const pickDefault = async (mode) => {
+        if (refs[mode]) return;
+        if (mode === "root") refs.root = (await ops.rootActive(act))?.id;
+        if (mode === "enquete" || mode === "envelope") {
+          // Enquete: também mostra o quiz, a pergunta ou o aviso lançado pela tela Ao vivo.
+          const fits = (k) => (mode === "envelope" ? k === "oracao" : k !== "oracao");
+          const m = (await store.findDocs("live_moments", { order: "desc", limit: 10 })).find((x) => fits(x.data.kind) && x.data.status === "live");
+          if (m) refs[mode] = m.id;
+        }
+        if (mode === "checkin") {
+          const c = (await store.findDocs("checkin_codes", { order: "desc" })).find((x) => codeStatus(x) === "no_ar");
+          if (c) refs.checkin = c.id;
+        }
+      };
+
+      switch (cmd) {
+        case "set_mode": {
+          if (!SCREEN_MODES.includes(a.mode)) fail(400, "Modo inválido.");
+          await pickDefault(a.mode);
+          s = await setScreenState(s, { mode: a.mode, refs, step: a.mode === "slides" ? st.slideSteps?.[refs.slides] ?? 0 : 0, blackout: false });
+          break;
+        }
+        case "select": {
+          // Escolhe a apresentação, enquete, envelope ou QR do modo atual.
+          refs[st.mode] = String(a.refId ?? "") || null;
+          if (st.mode === "enquete" && refs.enquete) {
+            const m = await store.getDoc(refs.enquete);
+            if (m?.data.status !== "live") await ops.liveReopen(act, { id: refs.enquete });
+          }
+          if (st.mode === "envelope" && refs.envelope) {
+            const m = await store.getDoc(refs.envelope);
+            if (m?.data.status !== "live") await ops.liveReopen(act, { id: refs.envelope });
+          }
+          s = await setScreenState(s, { refs, step: 0 });
+          break;
+        }
+        case "next":
+        case "prev":
+        case "goto": {
+          const dir = cmd === "next" ? 1 : cmd === "prev" ? -1 : 0;
+          if (st.mode === "slides") {
+            const total = (doc?.data.slides ?? []).length;
+            if (!total) fail(409, "Escolha uma apresentação primeiro.");
+            const step = Math.min(total - 1, Math.max(0, cmd === "goto" ? Number(a.step) || 0 : (st.step ?? 0) + dir));
+            s = await setScreenState(s, { step, slideSteps: { ...(st.slideSteps ?? {}), [doc.id]: step } });
+          } else if (st.mode === "root") {
+            if (!doc || doc.col !== "root_games" || doc.data.status === "ended") fail(409, "Escolha um quiz e libere no telão primeiro.");
+            if (dir < 0) fail(409, "No Base Root o jogo só anda para a frente.");
+            await ops.rootAdvance(act, { gameId: doc.id });
+          } else if (st.mode === "enquete") {
+            if (!doc) fail(409, "Escolha ou crie uma enquete primeiro.");
+            if (dir > 0 && doc.data.status === "live") await ops.liveEnd(act, { id: doc.id });
+            else if (dir < 0 && doc.data.status !== "live") await ops.liveReopen(act, { id: doc.id });
+          } else if (st.mode === "envelope") {
+            if (!doc) fail(409, "Abra um envelope primeiro.");
+            if (dir < 0) fail(409, "O envelope só anda para a frente (coleta, sorteio, revelação).");
+            const nextPhase = { coleta: "sorteio", sorteio: "revelacao" }[doc.data.phase];
+            if (!nextPhase) fail(409, "O envelope já está na revelação.");
+            await ops.prayerPhase(act, { momentId: doc.id, phase: nextPhase });
+          } else fail(409, "Este modo não tem etapas.");
+          break;
+        }
+        case "blackout":
+          s = await setScreenState(s, { blackout: !!a.on });
+          break;
+        case "notice":
+          s = await setScreenState(s, { notice: clip(a.text, 140).trim() });
+          break;
+        case "rename":
+          s = await patch(s, { name: clip(a.name, 40).trim() || "Sala da Base" });
+          break;
+        case "start_quiz": {
+          if (!a.quizId) fail(400, "Escolha um quiz primeiro.");
+          const g = await ops.rootStart(act, { quizId: a.quizId });
+          refs.root = g.id;
+          s = await setScreenState(s, { mode: "root", refs, blackout: false });
+          break;
+        }
+        case "end_quiz": {
+          if (doc?.col === "root_games" && doc.data.status !== "ended") await patch(doc, { status: "ended" });
+          refs.root = null;
+          s = await setScreenState(s, { refs });
+          break;
+        }
+        case "poll_new": {
+          const r = await ops.liveLaunch(act, { kind: "enquete", question: a.question, options: (a.options ?? []).slice(0, 4), showResults: a.showResults !== false });
+          refs.enquete = r.id;
+          s = await setScreenState(s, { mode: "enquete", refs });
+          break;
+        }
+        case "poll_toggle": {
+          if (!doc || doc.col !== "live_moments") fail(409, "Escolha uma enquete primeiro.");
+          if (a.showResults !== undefined) await patch(doc, { showResults: !!a.showResults });
+          if (a.open === true && doc.data.status !== "live") await ops.liveReopen(act, { id: doc.id });
+          if (a.open === false && doc.data.status === "live") await ops.liveEnd(act, { id: doc.id });
+          break;
+        }
+        case "envelope_new": {
+          const r = await ops.liveLaunch(act, { kind: "oracao", question: clip(a.title, 80).trim() || "Envelope de oração" });
+          refs.envelope = r.id;
+          s = await setScreenState(s, { mode: "envelope", refs });
+          break;
+        }
+        case "envelope_phase": {
+          if (!doc) fail(409, "Abra um envelope primeiro.");
+          await ops.prayerPhase(act, { momentId: doc.id, phase: a.phase });
+          break;
+        }
+        default:
+          fail(400, "Comando desconhecido.");
+      }
+      s = await store.getDoc(s.id);
+      return { ...screenInfo(s, ctx), panel: await controlPanel(s, ctx) };
+    },
+
+    // ---------------------------------------------------------------- apresentações (slides)
+
+    async presentations(ctx) {
+      needPerm(ctx, "telao");
+      const list = await store.findDocs("presentations", { order: "desc", limit: 100 });
+      return Promise.all(list.map(async (p) => ({ ...(await presentationView(p)), mine: p.device === ctx.device?.id })));
+    },
+
+    async presentationGet(ctx, { id }) {
+      needPerm(ctx, "telao");
+      const p = await store.getDoc(String(id ?? ""));
+      return (await presentationView(p)) ?? fail(404, "Apresentação não encontrada.");
+    },
+
+    /**
+     * Salva uma apresentação. Cada slide é uma imagem 1920x1080 já enviada (url).
+     * Slides da Base guardam também o texto, para dar para editar depois.
+     */
+    async presentationSave(ctx, { id, title, source, slides, base }) {
+      const d = needDevice(ctx);
+      needPerm(ctx, "telao");
+      if (!["base", "canva", "pptx", "pdf"].includes(source)) fail(400, "Origem inválida.");
+      // Guarda o endereço curto da imagem (/api/files/...); no modo demo, a própria imagem.
+      const list = (Array.isArray(slides) ? slides : [])
+        .slice(0, 200)
+        .map((u) => {
+          const v = String(u ?? "");
+          const f = /\/api\/files\/([a-z0-9]{15})$/.exec(v);
+          if (f) return `/api/files/${f[1]}`;
+          return /^data:image\/(png|jpeg|webp);base64,/.test(v) ? v : "";
+        })
+        .filter(Boolean);
+      if (!list.length) fail(400, "A apresentação precisa de pelo menos um slide.");
+      const data = {
+        title: clip(title, 80).trim() || "Apresentação sem nome", source, slides: list,
+        base: source === "base" && Array.isArray(base) ? base.slice(0, 200).map((b) => ({ title: clip(b?.title, 120), subtitle: clip(b?.subtitle, 240), color: clip(b?.color, 20) })) : null,
+      };
+      if (id) {
+        const p = await store.getDoc(id);
+        if (!p || p.col !== "presentations") fail(404, "Apresentação não encontrada.");
+        await patch(p, data);
+        return { id: p.id };
+      }
+      const p = await insert("presentations", d.id, "", { ...data, createdByName: d.nickname });
+      return { id: p.id };
+    },
+
+    async presentationDelete(ctx, { id }) {
+      needPerm(ctx, "telao");
+      const p = await store.getDoc(String(id ?? ""));
+      if (!p || p.col !== "presentations") return true;
+      await store.deleteDoc(p.id);
+      await store.addChange(["presentations"]);
+      return true;
+    },
+  });
+
+  // ------------------------------------------------------------------ auxiliares do check-in
+
+  /** O código que vai no QR (muda a cada 30 s, ou fixo para imprimir). */
+  async function checkinTokenFor(c, fixed) {
+    const t = now();
+    const rotate = c.data.rotate && !fixed;
+    const win = rotate ? String(Math.floor(t / CHECKIN_WINDOW)) : "F";
+    const token = `base21:checkin:${c.id}:${win}:${await sign(c.id, win)}`;
+    return {
+      token, rotate, status: codeStatus(c), serverNow: t,
+      nextAt: rotate ? (Math.floor(t / CHECKIN_WINDOW) + 1) * CHECKIN_WINDOW : null,
+      code: { id: c.id, ...c.data },
+    };
+  }
+
   // ------------------------------------------------------------------ auxiliares do ao vivo
 
   async function endLive(exceptId) {
@@ -1202,7 +1584,7 @@ export function createCore(store, opts) {
     const out = [];
     for (const dr of draws) {
       const m = await store.getDoc(dr.ref);
-      if (m) out.push(await drawViewFull(dr, m));
+      if (m && (!m.data.revealAt || now() >= m.data.revealAt)) out.push(await drawViewFull(dr, m));
     }
     return out;
   }
@@ -1318,6 +1700,16 @@ export function createCore(store, opts) {
         }
       }
       await insert("meta", "sistema", "", { key: "perm_checkin" });
+      tagCache = null;
+    }
+    // Fase 4: Coordenador e Professor ganham o controle do telão (uma vez).
+    if (!meta.some((m) => m.data.key === "perm_telao")) {
+      for (const t of await store.findDocs("tags", {})) {
+        if (["coordenador", "professor"].includes(t.data.key) && !(t.data.perms ?? []).includes("telao")) {
+          await patch(t, { perms: [...(t.data.perms ?? []), "telao"] });
+        }
+      }
+      await insert("meta", "sistema", "", { key: "perm_telao" });
       tagCache = null;
     }
     if (!meta.some((m) => m.data.key === "stories")) {

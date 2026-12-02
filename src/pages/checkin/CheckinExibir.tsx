@@ -4,7 +4,7 @@ import { callServer, MODE, onCheckinChange, serverNow } from "../../data/store";
 import { Stage, avatarColor, ini } from "../root/common";
 import { type Attempt, type CheckinCode, hora, qrDataUrl, STATUS } from "./common";
 
-type TokenResp = { token: string; rotate: boolean; nextAt: number | null; status: CheckinCode["status"]; code: CheckinCode };
+export type TokenResp = { token: string; rotate: boolean; nextAt: number | null; status: CheckinCode["status"]; code: CheckinCode };
 
 /** QR grande para o telão ou para um celular na entrada. Troca a cada 30 s. */
 export default function CheckinExibir() {
@@ -59,13 +59,36 @@ export default function CheckinExibir() {
   }
   if (!tk) return <Stage label="Check-in"><div style={{ padding: 60, fontSize: 26 }}>Gerando o QR...</div></Stage>;
 
+  return (
+    <Stage label="Check-in por QR Code">
+      <CheckinPainel
+        tk={tk}
+        img={img}
+        now={now}
+        okCount={ok.length}
+        recent={ok.slice(0, 3).map((a) => ({ id: a.id, name: a.name, at: a.at }))}
+        extra={
+          <div className="row" style={{ gap: 10 }}>
+            <Link to="/checkin/admin" className="pill outline" style={{ minHeight: 48 }}>Voltar</Link>
+            <Link to={`/checkin/imprimir/${tk.code.id}`} target="_blank" className="pill outline" style={{ minHeight: 48 }}>Versão pra imprimir (QR fixo)</Link>
+            {MODE === "demo" && <span className="tag" style={{ alignSelf: "center" }}>modo demo</span>}
+          </div>
+        }
+      />
+    </Stage>
+  );
+}
+
+/** O QR grande, o nome do check-in e quem já chegou (usado aqui e no telão comandado pelo celular). */
+export function CheckinPainel({ tk, img, now, okCount, recent, extra }: {
+  tk: TokenResp; img: string; now: number; okCount: number; recent: { id: string; name: string; at: number }[]; extra?: React.ReactNode;
+}) {
   const c = tk.code;
   const left = tk.rotate && tk.nextAt ? Math.max(0, Math.ceil((tk.nextAt - now) / 1000)) : 0;
   const words = c.name.toUpperCase().split(/\s+·\s+|\s+/);
   const status = tk.status === "no_ar" ? `Check-in · no ar até ${hora(c.endsAt)}` : `Check-in · ${STATUS[tk.status].label.toLowerCase()}`;
 
   return (
-    <Stage label="Check-in por QR Code">
       <div style={{ height: "100%", padding: "40px 56px", display: "flex", gap: 56, alignItems: "center" }}>
         <div className="stack" style={{ alignItems: "center", gap: 16 }}>
           <div style={{ padding: 22, borderRadius: 28, background: "var(--text)", perspective: 800 }}>
@@ -95,11 +118,11 @@ export default function CheckinExibir() {
           </div>
           <div aria-live="polite" style={{ padding: "18px 20px", borderRadius: 22, background: "var(--surface)", display: "flex", flexDirection: "column", gap: 10 }}>
             <div className="row" style={{ alignItems: "baseline", gap: 10 }}>
-              <span style={{ fontFamily: "var(--font-title)", fontWeight: 900, fontSize: 44, color: "var(--lime)", lineHeight: 1 }}>{ok.length}</span>
+              <span style={{ fontFamily: "var(--font-title)", fontWeight: 900, fontSize: 44, color: "var(--lime)", lineHeight: 1 }}>{okCount}</span>
               <span style={{ fontSize: 18, fontWeight: 700 }}>já chegaram</span>
             </div>
             <div className="stack" style={{ gap: 6 }}>
-              {ok.slice(0, 3).map((a, i) => (
+              {recent.map((a, i) => (
                 <div key={a.id} className="row slide-in" style={{ gap: 10, fontSize: 16, fontWeight: 700 }}>
                   <span className="avatar" style={{ width: 30, height: 30, background: avatarColor(i), fontSize: 11 }}>{ini(a.name)}</span>
                   {a.name}
@@ -108,13 +131,8 @@ export default function CheckinExibir() {
               ))}
             </div>
           </div>
-          <div className="row" style={{ gap: 10 }}>
-            <Link to="/checkin/admin" className="pill outline" style={{ minHeight: 48 }}>Voltar</Link>
-            <Link to={`/checkin/imprimir/${c.id}`} target="_blank" className="pill outline" style={{ minHeight: 48 }}>Versão pra imprimir (QR fixo)</Link>
-            {MODE === "demo" && <span className="tag" style={{ alignSelf: "center" }}>modo demo</span>}
-          </div>
+          {extra}
         </div>
       </div>
-    </Stage>
   );
 }

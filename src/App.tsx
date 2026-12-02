@@ -14,7 +14,6 @@ import Estudo from "./pages/Estudo";
 import Oracao from "./pages/Oracao";
 import Perfil from "./pages/Perfil";
 import AoVivo from "./pages/AoVivo";
-import Telao from "./pages/Telao";
 import Notificacoes from "./pages/Notificacoes";
 import Entrar from "./pages/entrada/Entrar";
 import { InstallGate, NotifGate } from "./pages/entrada/Gates";
@@ -37,6 +36,7 @@ const CheckinAdmin = lazy(() => import("./pages/checkin/CheckinAdmin"));
 const CheckinExibir = lazy(() => import("./pages/checkin/CheckinExibir"));
 const CheckinImprimir = lazy(() => import("./pages/checkin/CheckinImprimir"));
 const Checkin = lazy(() => import("./pages/checkin/Checkin"));
+const Projecao = lazy(() => import("./pages/telao/Projecao"));
 const Carregando = () => <p className="px muted" style={{ padding: 40 }}>Carregando...</p>;
 
 const COM_BARRA = ["/", "/agenda", "/licao", "/perfil"];
@@ -93,7 +93,13 @@ export default function App() {
 
   useEffect(() => setRoute(pathname), [pathname]);
 
-  if (isTelao) return <Telao />;
+  if (isTelao) {
+    return (
+      <Suspense fallback={null}>
+        <Projecao />
+      </Suspense>
+    );
+  }
   if (isRootTelao) {
     return (
       <>
