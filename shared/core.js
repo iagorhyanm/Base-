@@ -32,13 +32,14 @@ export const PERMS = {
   checkin: "Criar QR Codes de check-in e ver quem chegou",
   membros: "Ver o painel de membros",
   tags: "Dar tags aos membros e editar as tags",
+  moderar: "Apagar publicações e comentários de qualquer pessoa",
   telao: "Controlar o telão pelo celular (slides, Base Root, enquete, envelope e check-in) e enviar apresentações",
 };
 export const ALL_PERMS = [...Object.keys(PERMS), "limpeza"];
 const DEFAULT_TAGS = [
   { key: "diretoria", name: "Diretoria", color: "#C8F169", perms: ALL_PERMS, system: true, sort: 1 },
-  { key: "coordenador", name: "Coordenador", color: "#6CC4E8", perms: ["aoVivo", "envelope", "root", "grupos", "checkin", "telao", "notificar", "membros"], system: false, sort: 2 },
-  { key: "professor", name: "Professor", color: "#F08A5D", perms: ["root", "grupos", "checkin", "telao"], system: false, sort: 3 },
+  { key: "coordenador", name: "Coordenador", color: "#6CC4E8", perms: ["aoVivo", "envelope", "root", "grupos", "checkin", "telao", "moderar", "notificar", "membros"], system: false, sort: 2 },
+  { key: "professor", name: "Professor", color: "#F08A5D", perms: ["root", "grupos", "checkin", "telao", "moderar"], system: false, sort: 3 },
 ];
 
 /** Só os dígitos do telefone, sem o 55 do Brasil na frente. */
@@ -443,11 +444,21 @@ export function createCore(store, opts) {
       const rule = COLS[col] ?? fail(404, "Coleção desconhecida.");
       const doc = await store.getDoc(id);
       if (!doc || doc.col !== col) return true;
+      // Publicações e comentários: quem postou ou quem tem a permissão de moderar.
+      const moderavel = (col === "posts" || col === "comments") && can(ctx, "moderar");
       if (rule.edit?.startsWith("perm:")) needRule(ctx, rule.edit);
-      else if (rule.edit === "owner") doc.device === d.id || fail(403, "Não é seu.");
+      else if (rule.edit === "owner") doc.device === d.id || moderavel || fail(403, "Não é seu.");
       else fail(403, "Não permitido.");
       await store.deleteDoc(id);
-      await store.addChange([col]);
+      const changed = [col];
+      if (col === "posts") {
+        // Leva junto os améns, comentários, votos e salvos do post.
+        for (const c of ["amens", "comments", "post_votes", "saves"]) {
+          for (const x of await store.findDocs(c, { ref: id })) await store.deleteDoc(x.id);
+          changed.push(c);
+        }
+      }
+      await store.addChange(changed);
       return true;
     },
 
@@ -1712,6 +1723,16 @@ export function createCore(store, opts) {
         }
       }
       await insert("meta", "sistema", "", { key: "perm_checkin" });
+      tagCache = null;
+    }
+    // Coordenador e Professor podem apagar publicações de qualquer pessoa (uma vez).
+    if (!meta.some((m) => m.data.key === "perm_moderar")) {
+      for (const t of await store.findDocs("tags", {})) {
+        if (["coordenador", "professor"].includes(t.data.key) && !(t.data.perms ?? []).includes("moderar")) {
+          await patch(t, { perms: [...(t.data.perms ?? []), "moderar"] });
+        }
+      }
+      await insert("meta", "sistema", "", { key: "perm_moderar" });
       tagCache = null;
     }
     // Fase 4: Coordenador e Professor ganham o controle do telão (uma vez).

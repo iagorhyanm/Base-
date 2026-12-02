@@ -632,3 +632,9 @@ a.card.outline:hover { background: var(--surface); }
 .slide-chip.add { background: transparent; border: 1.5px dashed var(--mid); color: var(--lime); display: flex; align-items: center; justify-content: center; }
 .slide-cor { width: 40px; height: 40px; border-radius: 20px; border: 2px solid var(--line); }
 .slide-cor.on { outline: 3px solid var(--text); outline-offset: 2px; }
+
+/* Celular: campos com letra de 16px. Com menos que isso o iPhone dá zoom sozinho
+   ao tocar no campo e o layout corta (o botão de enviar some da tela). */
+@media (pointer: coarse) {
+  .field, .field.paper, .edit-input, .list-row select { font-size: 16px; }
+}

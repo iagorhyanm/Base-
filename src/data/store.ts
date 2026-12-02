@@ -447,7 +447,7 @@ export function useOnlineCount() {
 
 // ---------------------------------------------------------------- permissões (pelas tags da conta)
 
-export type Perm = "aoVivo" | "envelope" | "root" | "notificar" | "grupos" | "checkin" | "telao" | "membros" | "tags" | "limpeza";
+export type Perm = "aoVivo" | "envelope" | "root" | "notificar" | "grupos" | "checkin" | "telao" | "moderar" | "membros" | "tags" | "limpeza";
 
 /** A conta pode fazer isso? (as permissões vêm das tags, definidas no dashboard da Direção) */
 export const can = (perm: Perm, s: AppState = state) => s.user.perms.includes(perm);
@@ -511,7 +511,7 @@ export async function createPost(input: NewPost) {
       call("create", {
         col: "posts",
         data: {
-          authorName: u.name, authorIni: initials(u.name), avatarColor: u.avatarColor, pg: input.linkedTo || u.pg, tag: input.tag,
+          authorName: u.name, authorIni: initials(u.name), avatarColor: u.avatarColor, pg: input.linkedTo || "", tag: input.tag,
           caption: input.caption, linkedTo: input.linkedTo, audience: input.audience, image,
           bg: image || input.tag === "Enquete" ? "" : "#1F3A2B",
           overlay: !image && input.tag === "Versículo" ? input.caption : "",
@@ -520,6 +520,11 @@ export async function createPost(input: NewPost) {
       }),
     "feed",
   );
+}
+
+/** Apaga um post (quem postou, ou quem tem a permissão de moderar). Leva junto améns e comentários. */
+export async function deletePost(postId: string) {
+  await run(() => call("remove", { col: "posts", id: postId }), "feed");
 }
 
 // ---------------------------------------------------------------- agenda e classe de sábado

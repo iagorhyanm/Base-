@@ -102,7 +102,7 @@ function Membros({ tags }: { tags: Tag[] }) {
       <label className="row" style={{ gap: 8, padding: "0 14px", borderRadius: 16, background: "var(--surface)", border: "1.5px solid var(--line)" }}>
         <Search size={18} color="var(--text-2)" aria-hidden="true" />
         <span className="sr-only">Buscar membro</span>
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar por nome, telefone, cidade, bairro..." style={{ flex: 1, height: 46, background: "transparent", border: 0, color: "var(--text)", fontSize: 15 }} />
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar por nome, telefone, cidade, bairro..." style={{ flex: 1, height: 46, background: "transparent", border: 0, color: "var(--text)", fontSize: 16 }} />
       </label>
       <div className="row" style={{ gap: 8, flexWrap: "wrap" }} role="group" aria-label="Filtrar por tag">
         <button type="button" className="chip" aria-pressed={!tagFilter} onClick={() => setTagFilter("")}>Todos</button>

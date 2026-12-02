@@ -79,7 +79,7 @@ export default function GrupoEditor() {
           <label className="row" style={{ marginTop: 8, gap: 8, padding: "0 14px", borderRadius: 16, background: "var(--surface)", border: "1.5px solid var(--line)" }}>
             <Search size={18} color="var(--text-2)" aria-hidden="true" />
             <span className="sr-only">Buscar membro</span>
-            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar por nome, cidade, bairro ou PG" style={{ flex: 1, height: 46, background: "transparent", border: 0, color: "var(--text)", fontSize: 15 }} />
+            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar por nome, cidade, bairro ou PG" style={{ flex: 1, height: 46, background: "transparent", border: 0, color: "var(--text)", fontSize: 16 }} />
           </label>
         </div>
         <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "flex", flexDirection: "column", gap: 6 }}>

@@ -1,14 +1,14 @@
 import { useState } from "react";
-import { Bookmark, Heart, MessageCircle, Send } from "lucide-react";
+import { Bookmark, Heart, MessageCircle, Send, Trash2 } from "lucide-react";
 import type { Post } from "../types";
-import { addComment, toggleAmem, toggleSaved, votePostPoll } from "../data/store";
+import { addComment, deletePost, toggleAmem, toggleSaved, useAppState, votePostPoll } from "../data/store";
 import { Avatar } from "./Avatar";
 import { attempt, toast } from "./Toast";
 import { timeAgo } from "../utils";
 
 async function share(post: Post) {
   const url = `${location.origin}/#post-${post.id}`;
-  const text = `${post.authorName} na Base: ${post.caption}`;
+  const text = post.caption ? `${post.authorName} na Base: ${post.caption}` : `Post de ${post.authorName} na Base`;
   try {
     if (navigator.share) {
       await navigator.share({ title: "Base 21", text, url });
@@ -26,6 +26,19 @@ export function PostCard({ post }: { post: Post }) {
   const [comment, setComment] = useState("");
   const total = post.poll?.options.reduce((a, o) => a + o.votes, 0) ?? 0;
   const voted = post.poll?.myVote !== undefined;
+  const s = useAppState();
+  // Quem postou apaga o próprio post; Professor, Coordenador e Diretoria apagam qualquer um.
+  const podeApagar = post.authorId === s.user.id || s.user.perms.includes("moderar");
+  const [apagando, setApagando] = useState(false);
+  const apagar = () => {
+    const meu = post.authorId === s.user.id;
+    if (!confirm(meu ? "Apagar sua publicação? Não tem volta." : `Apagar a publicação de ${post.authorName}? Não tem volta.`)) return;
+    setApagando(true);
+    attempt(async () => {
+      await deletePost(post.id);
+      toast("Publicação apagada");
+    }).finally(() => setApagando(false));
+  };
 
   return (
     <article className="post" id={`post-${post.id}`}>
@@ -33,9 +46,14 @@ export function PostCard({ post }: { post: Post }) {
         <Avatar ini={post.authorIni} color={post.avatarColor} />
         <div className="grow">
           <div style={{ fontWeight: 700, fontSize: 14 }}>{post.authorName}</div>
-          <div className="small muted">{post.pg} · {timeAgo(post.createdAt)}</div>
+          <div className="small muted">{post.pg ? `${post.pg} · ` : ""}{timeAgo(post.createdAt)}</div>
         </div>
         <span className="tag">{post.tag}</span>
+        {podeApagar && (
+          <button type="button" className="icon-btn" aria-label="Apagar publicação" disabled={apagando} onClick={apagar} style={{ marginLeft: 4 }}>
+            <Trash2 size={18} aria-hidden="true" />
+          </button>
+        )}
       </div>
 
       {post.image ? (
@@ -107,7 +125,7 @@ export function PostCard({ post }: { post: Post }) {
         </button>
       </div>
 
-      <p className="caption"><b>{post.authorName}</b> {post.caption}</p>
+      {post.caption && <p className="caption"><b>{post.authorName}</b> {post.caption}</p>}
 
       {!open && post.comments.length > 0 && (
         <button
@@ -140,7 +158,7 @@ export function PostCard({ post }: { post: Post }) {
             <input
               id={`c-${post.id}`}
               className="field grow"
-              style={{ height: 44, padding: "0 16px", borderRadius: 22, fontSize: 14 }}
+              style={{ height: 44, padding: "0 16px", borderRadius: 22, fontSize: 16 }}
               placeholder="Escreva um comentário"
               value={comment}
               onChange={(e) => setComment(e.target.value)}

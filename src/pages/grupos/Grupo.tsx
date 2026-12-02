@@ -88,7 +88,7 @@ export default function Grupo() {
         }}
       >
         <label htmlFor="msg" className="sr-only">Mensagem</label>
-        <input id="msg" className="field grow" style={{ height: 44, padding: "0 16px", borderRadius: 22, fontSize: 14 }} placeholder={`Mensagem para ${g.name}`} value={text} onChange={(e) => setText(e.target.value)} autoComplete="off" />
+        <input id="msg" className="field grow" style={{ height: 44, padding: "0 16px", borderRadius: 22, fontSize: 16 }} placeholder={`Mensagem para ${g.name}`} value={text} onChange={(e) => setText(e.target.value)} autoComplete="off" />
         <button type="submit" className="icon-btn" aria-label="Enviar" style={{ background: "var(--lime)", color: "var(--on-lime)" }}>
           <Send size={20} aria-hidden="true" />
         </button>

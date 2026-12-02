@@ -24,13 +24,16 @@ export default function NovoPost() {
   const [tag, setTag] = useState<PostTag>("Testemunho");
   const [caption, setCaption] = useState("");
   const [image, setImage] = useState<string>();
-  const [linked, setLinked] = useState(s.user.pg);
+  // Marcar o PG ou a lição é opcional.
+  const [linked, setLinked] = useState("");
   const [audience, setAudience] = useState(QUEM_VE[0]);
   const [opts, setOpts] = useState(["", ""]);
   const [busy, setBusy] = useState(false);
 
   const pollOk = tag !== "Enquete" || opts.filter((o) => o.trim()).length >= 2;
-  const canPost = caption.trim().length > 0 && pollOk && !busy;
+  // Foto pode ir sem legenda; enquete precisa da pergunta; o resto precisa de texto.
+  const temConteudo = tag === "Enquete" ? caption.trim().length > 0 : caption.trim().length > 0 || !!image;
+  const canPost = temConteudo && pollOk && !busy;
 
   const publish = () => {
     if (!canPost) return;
@@ -76,7 +79,7 @@ export default function NovoPost() {
 
         <div>
           <label htmlFor="legenda" className="label">
-            {tag === "Versículo" ? "Qual versículo?" : tag === "Enquete" ? "Qual a pergunta?" : "O que Deus fez essa semana?"}
+            {tag === "Enquete" ? "Qual a pergunta?" : image ? "Legenda (opcional)" : tag === "Versículo" ? "Qual versículo?" : "O que Deus fez essa semana?"}
           </label>
           <textarea
             id="legenda"
@@ -160,6 +163,7 @@ export default function NovoPost() {
           <label className="list-row">
             <span>Marcar</span>
             <select value={linked} onChange={(e) => setLinked(e.target.value)}>
+              <option value="">Nada</option>
               {[...new Set([s.user.pg, `Lição ${licao.number}`].filter(Boolean))].map((m) => <option key={m}>{m}</option>)}
             </select>
           </label>
