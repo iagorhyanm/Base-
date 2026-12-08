@@ -208,7 +208,7 @@ function Pareamento({ view }: { view: ScreenView }) {
     <Stage label="Parear o telão">
       <div style={{ height: "100%", padding: "56px 72px", display: "flex", gap: 64, alignItems: "center" }}>
         <div className="stack" style={{ flex: 1, gap: 22 }}>
-          <Logo height={56} />
+          <Logo height={56} style={{ alignSelf: "flex-start" }} />
           <div style={{ fontSize: 18, fontWeight: 800, color: "var(--lime)", letterSpacing: 1, textTransform: "uppercase" }}>Telão · {view.name}</div>
           <h1 style={{ fontFamily: "var(--font-title)", fontWeight: 900, fontSize: 64, lineHeight: 0.95, letterSpacing: -2, margin: 0 }}>
             CONECTE O<br />CONTROLE REMOTO

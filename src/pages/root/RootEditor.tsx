@@ -127,8 +127,8 @@ export default function RootEditor() {
                   </span>
                 </button>
                 <span style={{ display: "flex", flexDirection: "column" }}>
-                  <button type="button" className="act" style={{ minWidth: 32, height: 32 }} aria-label={`Subir pergunta ${i + 1}`} disabled={i === 0} onClick={() => move(i, i - 1)}><ArrowUp size={16} aria-hidden="true" /></button>
-                  <button type="button" className="act" style={{ minWidth: 32, height: 32 }} aria-label={`Descer pergunta ${i + 1}`} disabled={i === qs.length - 1} onClick={() => move(i, i + 1)}><ArrowDown size={16} aria-hidden="true" /></button>
+                  <button type="button" className="act" style={{ minWidth: 32, height: 32, border: 0, padding: 0 }} aria-label={`Subir pergunta ${i + 1}`} disabled={i === 0} onClick={() => move(i, i - 1)}><ArrowUp size={16} aria-hidden="true" /></button>
+                  <button type="button" className="act" style={{ minWidth: 32, height: 32, border: 0, padding: 0 }} aria-label={`Descer pergunta ${i + 1}`} disabled={i === qs.length - 1} onClick={() => move(i, i + 1)}><ArrowDown size={16} aria-hidden="true" /></button>
                 </span>
               </li>
             ))}

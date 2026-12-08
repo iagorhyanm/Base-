@@ -1,3 +1,4 @@
+import { MapPin, ScanLine } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import QrScanner from "qr-scanner";
@@ -169,12 +170,36 @@ export default function Checkin() {
       {MODE === "demo" && <p className="px muted" style={{ margin: "0 0 8px" }}><span className="tag">modo demo</span> A conferência roda neste aparelho, com um segredo de teste.</p>}
 
       {step === "perm" && (
-        <section className="px stack" style={{ gap: 16, paddingTop: 24 }}>
-          <h2 className="title-l" style={{ margin: 0 }}>Chegou na Base? Faz o check-in e ganha pontos.</h2>
-          <p className="muted" style={{ margin: 0, lineHeight: 1.5 }}>
-            Pra isso o app precisa da câmera (ler o QR Code) e da sua localização só na hora do check-in, pra confirmar que você está no local. Ela não fica salva.
-          </p>
-          <button type="button" className="cta" onClick={permitir}>Permitir e abrir a câmera</button>
+        <section className="px stack" style={{ gap: 10, paddingTop: 8 }}>
+          <div className="grid2" style={{ gap: 10 }}>
+            <div className="blk sky" style={{ minHeight: 132, borderRadius: 28, padding: 16 }}>
+              <ScanLine size={26} aria-hidden="true" />
+              <span style={{ flex: 1 }} />
+              <span style={{ fontWeight: 800, fontSize: 17 }}>Câmera</span>
+              <span style={{ fontSize: 13, fontWeight: 600 }}>pra ler o QR</span>
+            </div>
+            <div className="blk sun" style={{ minHeight: 132, borderRadius: 28, padding: 16 }}>
+              <MapPin size={26} aria-hidden="true" />
+              <span style={{ flex: 1 }} />
+              <span style={{ fontWeight: 800, fontSize: 17 }}>Localização</span>
+              <span style={{ fontSize: 13, fontWeight: 600 }}>só na hora</span>
+            </div>
+          </div>
+          <div className="blk cream" style={{ borderRadius: 32, padding: 20, gap: 12 }}>
+            <h2 style={{ margin: 0, fontWeight: 900, fontSize: 28, lineHeight: 1, letterSpacing: -1 }}>Chegou na Base? Faz o check-in e ganha pontos.</h2>
+            <p style={{ margin: 0, lineHeight: 1.45, fontSize: 15, fontWeight: 500 }}>
+              A localização serve só pra confirmar que você está no local, e não fica salva.
+            </p>
+            <ol style={{ listStyle: "none", margin: 0, padding: 0, display: "flex", flexDirection: "column", gap: 10 }}>
+              {["Aponte pro QR na entrada", "O app confere se você está lá", "Os pontos caem na hora"].map((t, i) => (
+                <li key={t} className="row" style={{ gap: 12, fontWeight: 700, fontSize: 15 }}>
+                  <span aria-hidden="true" style={{ width: 30, height: 30, borderRadius: 10, background: "#07110B", color: "var(--lime)", display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 900, flexShrink: 0 }}>{i + 1}</span>
+                  {t}
+                </li>
+              ))}
+            </ol>
+            <button type="button" className="pill dark" style={{ minHeight: 52, marginTop: 6 }} onClick={permitir}>Permitir e abrir a câmera</button>
+          </div>
         </section>
       )}
 
@@ -206,10 +231,10 @@ export default function Checkin() {
           <div style={{ position: "relative", width: "100%", maxWidth: 380, aspectRatio: "1", borderRadius: 26, overflow: "hidden", background: "#000" }}>
             <video ref={video} muted playsInline style={{ width: "100%", height: "100%", objectFit: "cover" }} />
             <div aria-hidden="true" className="scan-frame" />
-            <div aria-hidden="true" className="scanline" />
+            <div aria-hidden="true" className="scanwrap"><div className="scanline" /></div>
           </div>
           <p style={{ margin: 0, fontWeight: 700 }}>Aponte para o QR Code da Base</p>
-          {aviso && <p role="status" className="tag" style={{ margin: 0, background: "var(--orange, #F08A5D)", color: "#0E1A14" }}>{aviso}</p>}
+          {aviso && <p role="status" className="tag" style={{ margin: 0, background: "var(--orange, #FF7A59)", color: "#07110B" }}>{aviso}</p>}
         </section>
       )}
 
@@ -217,7 +242,7 @@ export default function Checkin() {
         <section className="px stack" style={{ gap: 18, alignItems: "center", textAlign: "center", paddingTop: 48 }} aria-busy="true">
           <div style={{ position: "relative", width: 90, height: 90, display: "grid", placeItems: "center" }}>
             <span className="ping" style={{ position: "absolute", width: 60, height: 60, borderRadius: 30, background: "rgba(200,241,105,0.4)" }} />
-            <svg width="44" height="54" viewBox="0 0 32 40" aria-hidden="true"><path d="M16 39s13-13 13-23A13 13 0 0 0 3 16c0 10 13 23 13 23z" fill="#C8F169" /><circle cx="16" cy="16" r="5" fill="#0E1A14" /></svg>
+            <svg width="44" height="54" viewBox="0 0 32 40" aria-hidden="true"><path d="M16 39s13-13 13-23A13 13 0 0 0 3 16c0 10 13 23 13 23z" fill="#C6F432" /><circle cx="16" cy="16" r="5" fill="#07110B" /></svg>
           </div>
           <div style={{ fontFamily: "var(--font-title)", fontWeight: 900, fontSize: 24 }}>CONFERINDO SEU LOCAL</div>
           <div style={{ width: "100%", maxWidth: 320, height: 8, borderRadius: 4, background: "var(--surface)", overflow: "hidden" }}>
@@ -237,7 +262,7 @@ function Resultado({ res, aviso, de, onRetry, onPontos, onClose }: { res: Result
     return (
       <section className="px stack" style={{ gap: 14, paddingTop: 16 }}>
         <Confete />
-        <div className="pop" style={{ background: "var(--lime)", color: "#0E1A14", borderRadius: 28, padding: "28px 22px", textAlign: "center" }} role="status">
+        <div className="pop" style={{ background: "var(--lime)", color: "#07110B", borderRadius: 28, padding: "28px 22px", textAlign: "center" }} role="status">
           <div style={{ fontFamily: "var(--font-title)", fontWeight: 900, fontSize: 72, lineHeight: 1 }}>+{res.points}</div>
           <div style={{ fontFamily: "var(--font-title)", fontWeight: 900, fontSize: 26, marginTop: 6 }}>CHECK-IN FEITO</div>
           <div style={{ fontWeight: 700, marginTop: 8 }}>{res.code.name} · {de(res.at)}</div>
@@ -250,13 +275,13 @@ function Resultado({ res, aviso, de, onRetry, onPontos, onClose }: { res: Result
     );
   }
   const map: Record<string, { bg: string; title: string; text: string }> = {
-    longe: { bg: "#F08A5D", title: "VOCÊ NÃO ESTÁ NO LOCAL", text: "" },
-    repetido: { bg: "#E6C99A", title: "CHECK-IN JÁ FEITO", text: "" },
-    fora_do_horario: { bg: "#E6C99A", title: "FORA DO HORÁRIO", text: "" },
-    qr_expirado: { bg: "#E6C99A", title: "QR EXPIRADO", text: "Esse QR já mudou. Aponte de novo para a tela, que o código novo vale." },
-    impreciso: { bg: "#E6C99A", title: "GPS IMPRECISO", text: "" },
-    sem_local: { bg: "#E6C99A", title: "SEM LOCALIZAÇÃO", text: "Não deu para pegar sua posição. Confira se o GPS está ligado e tente de novo, de preferência perto de uma janela." },
-    invalido: { bg: "#E6C99A", title: "QR INVÁLIDO", text: aviso || "Esse QR não é de um check-in ativo da Base." },
+    longe: { bg: "#FF7A59", title: "VOCÊ NÃO ESTÁ NO LOCAL", text: "" },
+    repetido: { bg: "#FFD23F", title: "CHECK-IN JÁ FEITO", text: "" },
+    fora_do_horario: { bg: "#FFD23F", title: "FORA DO HORÁRIO", text: "" },
+    qr_expirado: { bg: "#FFD23F", title: "QR EXPIRADO", text: "Esse QR já mudou. Aponte de novo para a tela, que o código novo vale." },
+    impreciso: { bg: "#FFD23F", title: "GPS IMPRECISO", text: "" },
+    sem_local: { bg: "#FFD23F", title: "SEM LOCALIZAÇÃO", text: "Não deu para pegar sua posição. Confira se o GPS está ligado e tente de novo, de preferência perto de uma janela." },
+    invalido: { bg: "#FFD23F", title: "QR INVÁLIDO", text: aviso || "Esse QR não é de um check-in ativo da Base." },
   };
   const m = { ...map[res.result] };
   if (res.result === "longe") m.text = `Esse QR só vale na ${res.code.placeLabel}. Pelo seu GPS você está a uns ${km(res.distance)}. Chegando lá, tenta de novo!`;
@@ -266,7 +291,7 @@ function Resultado({ res, aviso, de, onRetry, onPontos, onClose }: { res: Result
 
   return (
     <section className="px stack" style={{ gap: 14, paddingTop: 16 }}>
-      <div className="pop" role="alert" style={{ background: m.bg, color: "#0E1A14", borderRadius: 28, padding: "26px 22px" }}>
+      <div className="pop" role="alert" style={{ background: m.bg, color: "#07110B", borderRadius: 28, padding: "26px 22px" }}>
         <div style={{ fontFamily: "var(--font-title)", fontWeight: 900, fontSize: 26 }}>{m.title}</div>
         <p style={{ margin: "10px 0 0", fontWeight: 600, lineHeight: 1.45 }}>{m.text}</p>
       </div>
@@ -282,7 +307,7 @@ function Resultado({ res, aviso, de, onRetry, onPontos, onClose }: { res: Result
 
 /** Confete leve (some sozinho; desligado com movimento reduzido). */
 function Confete() {
-  const cores = ["#C8F169", "#F2EAD9", "#F08A5D", "#6CC4E8", "#B49CF0"];
+  const cores = ["#C6F432", "#F5F0E6", "#FF7A59", "#5BC0EB", "#B69CFF"];
   return (
     <div aria-hidden="true" className="confete">
       {Array.from({ length: 28 }, (_, i) => (

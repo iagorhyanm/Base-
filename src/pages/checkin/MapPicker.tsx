@@ -7,7 +7,7 @@ const pin = L.divIcon({
   className: "",
   iconSize: [32, 40],
   iconAnchor: [16, 40],
-  html: '<svg width="32" height="40" viewBox="0 0 32 40" aria-hidden="true"><path d="M16 39s13-13 13-23A13 13 0 0 0 3 16c0 10 13 23 13 23z" fill="#0E1A14" stroke="#C8F169" stroke-width="2.5"/><circle cx="16" cy="16" r="5" fill="#C8F169"/></svg>',
+  html: '<svg width="32" height="40" viewBox="0 0 32 40" aria-hidden="true"><path d="M16 39s13-13 13-23A13 13 0 0 0 3 16c0 10 13 23 13 23z" fill="#07110B" stroke="#C6F432" stroke-width="2.5"/><circle cx="16" cy="16" r="5" fill="#C6F432"/></svg>',
 });
 
 interface Props {
@@ -33,7 +33,7 @@ export function MapPicker({ lat, lng, radius, onMove }: Props) {
       maxZoom: 19,
       attribution: "&copy; OpenStreetMap",
     }).addTo(m);
-    circle.current = L.circle([lat, lng], { radius, color: "#5E8F1D", weight: 2.5, fillColor: "#C8F169", fillOpacity: 0.35 }).addTo(m);
+    circle.current = L.circle([lat, lng], { radius, color: "#5E8F1D", weight: 2.5, fillColor: "#C6F432", fillOpacity: 0.35 }).addTo(m);
     marker.current = L.marker([lat, lng], { draggable: true, icon: pin, keyboard: true, title: "Local do check-in (arraste)" }).addTo(m);
     marker.current.on("drag", (e) => circle.current?.setLatLng((e.target as L.Marker).getLatLng()));
     marker.current.on("dragend", (e) => {

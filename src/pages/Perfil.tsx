@@ -1,13 +1,12 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Camera, ChevronRight, HandHeart, LayoutDashboard, LogOut, MapPin, MonitorPlay, Pencil, QrCode, Radio, Star, Trophy, Users } from "lucide-react";
-import { logout, updateProfile, useAppState, useCoordinator } from "../data/store";
+import { callServer, logout, updateProfile, useAppState, useCoordinator } from "../data/store";
 import { AVATAR_COLORS } from "../data/seed";
-import { Avatar } from "../components/Avatar";
-import { Conquistas, NumerosPerfil } from "../components/Conquistas";
+import { Abas, Conquistas, GradePosts, NumerosPerfil, PerfilBloco } from "../components/Conquistas";
 import { Modal } from "../components/Modal";
 import { attempt, toast } from "../components/Toast";
-import { initials, resizeImage } from "../utils";
+import { resizeImage } from "../utils";
 
 const ABAS = ["Posts", "Salvos", "Testemunhos"] as const;
 
@@ -17,88 +16,56 @@ export default function Perfil() {
   const u = s.user;
   const [aba, setAba] = useState<(typeof ABAS)[number]>("Posts");
   const [editing, setEditing] = useState(false);
+  const [pts, setPts] = useState<{ quarterTotal: number; position: number } | null>(null);
+  useEffect(() => {
+    callServer<{ quarterTotal: number; position: number }>("myPoints").then(setPts).catch(() => setPts({ quarterTotal: u.points, position: 0 }));
+  }, [u.points]);
 
   const posts = s.posts.filter((p) =>
     aba === "Posts" ? p.authorId === u.id : aba === "Salvos" ? p.saved : p.authorId === u.id && p.tag === "Testemunho",
   );
 
   return (
-    <main className="page with-nav">
-      <div style={{ height: 120, background: u.coverImage ? `center / cover url(${u.coverImage})` : "var(--surface-2)", position: "relative" }}>
-        <button type="button" className="icon-btn dark" aria-label="Editar perfil" style={{ position: "absolute", top: 16, right: 16 }} onClick={() => setEditing(true)}>
-          <Pencil size={18} aria-hidden="true" />
-        </button>
-      </div>
-
-      <div className="px">
-        <div style={{ position: "relative", zIndex: 1, marginTop: -48, width: 96, height: 96, borderRadius: 48, border: "5px solid var(--bg)", overflow: "hidden", background: "var(--bg)" }}>
-          <Avatar ini={initials(u.name)} color={u.avatarColor} image={u.avatarImage} size={86} fontSize={30} />
-        </div>
-        <h1 className="title-l" style={{ marginTop: 10 }}>{u.name}</h1>
-        <div className="muted" style={{ fontSize: 13, marginTop: 2 }}>
-          {[u.bairro, u.city].filter(Boolean).join(", ")}{u.pg ? ` · ${u.pg}` : ""}
-        </div>
-        {u.tags.length > 0 && (
-          <div className="row" style={{ gap: 6, flexWrap: "wrap", marginTop: 8 }}>
-            {u.tags.map((t) => <span key={t.id} className="tag" style={{ background: t.color, color: "var(--on-lime)" }}>{t.name}</span>)}
-          </div>
-        )}
-        <p style={{ margin: "10px 0 0", fontSize: 14 }}>{u.bio}</p>
-        {u.points > 0 && <span className="tag lime" style={{ display: "inline-block", marginTop: 10 }}>{u.points} pontos nos quizzes</span>}
-
-        <NumerosPerfil s={u} />
-        <Conquistas s={u} />
-
-        <div role="tablist" aria-label="Conteúdo do perfil" className="row" style={{ gap: 0, marginTop: 20, borderBottom: "1px solid var(--line)" }}>
-          {ABAS.map((a) => (
-            <button
-              key={a}
-              type="button"
-              role="tab"
-              aria-selected={aba === a}
-              onClick={() => setAba(a)}
-              style={{
-                flex: 1, minHeight: 44, border: 0, background: "transparent", fontSize: 13, fontWeight: 700,
-                borderBottom: `2px solid ${aba === a ? "var(--lime)" : "transparent"}`, color: aba === a ? "var(--text)" : "var(--text-2)",
-              }}
-            >
-              {a}
+    <main className="page with-nav" style={{ paddingTop: 14 }}>
+      <div className="stack" style={{ gap: 12, padding: "0 14px" }}>
+        <PerfilBloco
+          name={u.name}
+          username={u.username}
+          pg={u.pg}
+          bio={u.bio}
+          avatarColor={u.avatarColor}
+          avatarUrl={u.avatarImage}
+          coverUrl={u.coverImage}
+          tags={u.tags}
+          action={
+            <button type="button" className="icon-btn pr" aria-label="Editar perfil" style={{ background: "#07110B", borderColor: "#07110B" }} onClick={() => setEditing(true)}>
+              <Pencil size={20} aria-hidden="true" />
             </button>
-          ))}
-        </div>
+          }
+        />
+        <NumerosPerfil s={u} />
+        <Link to="/pontos" className="pr" style={{ display: "flex", alignItems: "center", gap: 12, padding: "14px 16px", borderRadius: 24, background: "var(--surface)", border: "1px solid var(--border)", color: "var(--text)", textDecoration: "none" }}>
+          <span style={{ fontWeight: 900, fontSize: 26, color: "var(--lime)" }}>{pts ? pts.quarterTotal.toLocaleString("pt-BR") : "..."}</span>
+          <span style={{ flex: 1, display: "flex", flexDirection: "column", minWidth: 0 }}>
+            <span style={{ fontWeight: 700, fontSize: 15 }}>pontos no trimestre</span>
+            {pts && pts.quarterTotal > 0 && <span style={{ fontSize: 13, color: "var(--muted)" }}>{pts.position}º lugar na Base</span>}
+          </span>
+          <ChevronRight size={20} aria-hidden="true" />
+        </Link>
+        <Conquistas s={u} />
+        <Abas abas={ABAS} aba={aba} onChange={setAba} label="Conteúdo do perfil" />
         <div role="tabpanel" aria-label={aba}>
-          {posts.length === 0 ? (
-            <p className="muted small" style={{ textAlign: "center", padding: "24px 0" }}>
-              {aba === "Salvos" ? "Toque no marcador de um post para salvar." : "Nada por aqui ainda. Que tal postar algo?"}
-            </p>
-          ) : (
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 4, padding: "4px 0 16px" }}>
-              {posts.map((p) => (
-                <Link
-                  key={p.id}
-                  to={`/#post-${p.id}`}
-                  aria-label={`Post: ${p.caption}`}
-                  style={{
-                    aspectRatio: "1", borderRadius: 8, overflow: "hidden", padding: 8, display: "flex", alignItems: "flex-end",
-                    background: p.image ? `center / cover url(${p.image})` : p.bg ?? "var(--surface)", color: "var(--text)",
-                    fontSize: 11, fontWeight: 700, textDecoration: "none",
-                  }}
-                >
-                  {!p.image && <span style={{ overflow: "hidden", maxHeight: "100%" }}>{p.overlay ?? p.caption}</span>}
-                </Link>
-              ))}
-            </div>
-          )}
+          <GradePosts posts={posts} vazio={aba === "Salvos" ? "Toque no marcador de um post para salvar." : "Nada por aqui ainda. Que tal postar algo?"} />
         </div>
 
-        <h2 className="h2" style={{ margin: "20px 0 10px" }}>Atalhos</h2>
+        <h2 style={{ margin: "6px 4px 0", fontWeight: 800, fontSize: 20 }}>Atalhos</h2>
         <div className="list-box">
           <Atalho to="/checkin" icon={<QrCode size={18} color="var(--lime)" aria-hidden="true" />} label="Check-in" />
           <Atalho to="/pontos" icon={<Star size={18} color="var(--sand)" aria-hidden="true" />} label="Meus pontos" />
           {u.perms.includes("telao") && <Atalho to="/controle" icon={<MonitorPlay size={18} color="var(--lime)" aria-hidden="true" />} label="Controle remoto do telão" />}
           {u.perms.includes("checkin") && <Atalho to="/checkin/admin" icon={<MapPin size={18} color="var(--lime)" aria-hidden="true" />} label="Check-in (liderança): criar QR Codes" />}
           {coord && <Atalho to="/ao-vivo" icon={<Radio size={18} color="var(--live)" aria-hidden="true" />} label="Painel Ao Vivo" />}
-          {u.perms.includes("root") && <Atalho to="/root" icon={<Trophy size={18} color="#B49CF0" aria-hidden="true" />} label="Base Root (quizzes no telão)" />}
+          {u.perms.includes("root") && <Atalho to="/root" icon={<Trophy size={18} color="#B69CFF" aria-hidden="true" />} label="Base Root (quizzes no telão)" />}
           {u.perms.some((p) => ["membros", "tags", "notificar", "limpeza"].includes(p)) && (
             <Atalho to="/direcao" icon={<LayoutDashboard size={18} color="var(--lime)" aria-hidden="true" />} label="Direção (membros, tags e notificações)" />
           )}
@@ -108,7 +75,7 @@ export default function Perfil() {
             <span className="row"><LogOut size={18} aria-hidden="true" /> Sair da conta</span>
           </button>
         </div>
-        <p className="small muted" style={{ marginTop: 12 }}>{u.email}</p>
+        <p className="small muted" style={{ margin: "0 4px" }}>{u.email}</p>
       </div>
 
       {editing && <EditarPerfil onClose={() => setEditing(false)} />}

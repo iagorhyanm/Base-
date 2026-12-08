@@ -33,8 +33,8 @@ export default function Notificacoes() {
       <div className="px">
         {groups.map((g) => (
           <section key={g.title}>
-            <h2 className="eyebrow" style={{ margin: "16px 0 6px" }}>{g.title}</h2>
-            <ul className="stack" style={{ gap: 4, listStyle: "none", padding: 0, margin: 0 }}>
+            <h2 className="eyebrow" style={{ margin: "18px 4px 8px" }}>{g.title}</h2>
+            <ul className="stack" style={{ gap: 8, listStyle: "none", padding: 0, margin: 0 }}>
               {g.items.map((n) => {
                 const Icon = ICONES[n.icon];
                 return (
@@ -42,10 +42,10 @@ export default function Notificacoes() {
                     <Link
                       to={n.href}
                       onClick={() => !n.read && attempt(() => markNotificationRead(n.id))}
-                      className="row"
+                      className="row pr"
                       style={{
-                        gap: 12, padding: 12, borderRadius: 16, textDecoration: "none", color: "var(--text)",
-                        background: n.read ? "transparent" : "var(--surface)",
+                        gap: 12, padding: 12, borderRadius: 22, textDecoration: "none", color: "var(--text)",
+                        background: n.read ? "transparent" : "var(--surface)", border: `1px solid ${n.read ? "var(--surface-2)" : "var(--border)"}`,
                       }}
                     >
                       <span style={{ width: 44, height: 44, flexShrink: 0, borderRadius: 14, background: n.color, color: n.icon === "aovivo" ? "var(--text)" : "var(--on-lime)", display: "flex", alignItems: "center", justifyContent: "center" }}>

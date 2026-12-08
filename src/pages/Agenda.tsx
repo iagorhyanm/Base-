@@ -12,7 +12,9 @@ const FILTROS: { label: string; kind: EventKind | null }[] = [
   { label: "Eventos", kind: "evento" },
 ];
 
-const FACES = ["#F2EAD9", "#9FD4B0", "#E6C99A"];
+const FACES = ["#F5F0E6", "#5BC0EB", "#FFD23F"];
+/** Cor do bloco de data por tipo (o kicker usa a mesma cor). */
+const COR: Record<string, string> = { sabado: "var(--lime)", pg: "var(--violet)", evento: "var(--coral)" };
 
 export default function Agenda() {
   const s = useAppState();
@@ -36,12 +38,12 @@ export default function Agenda() {
 
   return (
     <main className="page with-nav">
-      <header style={{ padding: "24px 20px 8px" }}>
+      <header style={{ padding: "18px 18px 8px" }}>
         <div className="eyebrow">{MESES_LONGOS[days[0].getMonth()]}</div>
         <h1 className="title-xl">Agenda</h1>
       </header>
 
-      <div className="row" style={{ gap: 6, padding: "8px 20px 12px" }} role="group" aria-label="Dias da semana">
+      <div className="row" style={{ gap: 6, padding: "8px 18px 12px" }} role="group" aria-label="Dias da semana">
         {days.map((d) => {
           const wd = d.getDay();
           const on = day === wd;
@@ -53,21 +55,22 @@ export default function Agenda() {
               aria-pressed={on}
               aria-label={`${DIAS_CURTOS[wd]}, dia ${d.getDate()}${has ? ", tem evento" : ""}`}
               onClick={() => setDay(on ? null : wd)}
+              className="pr"
               style={{
-                flex: 1, height: 64, border: 0, borderRadius: 16, background: on ? "var(--lime)" : "var(--surface)",
+                flex: 1, minWidth: 0, height: 68, border: `1px solid ${on ? "var(--lime)" : "var(--border)"}`, borderRadius: 18, background: on ? "var(--lime)" : "var(--surface)",
                 color: on ? "var(--on-lime)" : "var(--text)", display: "flex", flexDirection: "column",
                 alignItems: "center", justifyContent: "center", gap: 2, padding: 0,
               }}
             >
               <span style={{ fontSize: 11, fontWeight: 600 }}>{DIAS_CURTOS[wd]}</span>
-              <span style={{ fontFamily: "var(--font-title)", fontWeight: 800, fontSize: 18 }}>{d.getDate()}</span>
+              <span style={{ fontWeight: 900, fontSize: 20, lineHeight: 1 }}>{d.getDate()}</span>
               <span style={{ width: 5, height: 5, borderRadius: 3, background: has ? (on ? "var(--on-lime)" : "var(--lime)") : "transparent" }} />
             </button>
           );
         })}
       </div>
 
-      <div className="row" style={{ gap: 8, padding: "0 20px 14px", overflowX: "auto" }} role="group" aria-label="Filtros">
+      <div className="row hs" style={{ gap: 8, padding: "0 18px 14px", overflowX: "auto" }} role="group" aria-label="Filtros">
         {FILTROS.map((f) => (
           <button key={f.label} type="button" className="chip" aria-pressed={filtro === f.kind} onClick={() => setFiltro(f.kind)}>
             {f.label}
@@ -88,15 +91,15 @@ export default function Agenda() {
           const body = (
             <>
               <div style={{
-                width: 64, flexShrink: 0, borderRadius: 14, background: e.color, color: "var(--on-lime)",
+                width: 64, minHeight: 72, flexShrink: 0, borderRadius: 20, background: COR[e.kind] ?? e.color, color: "var(--on-color)",
                 display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: "8px 0",
               }}>
-                <span style={{ fontFamily: "var(--font-title)", fontWeight: 900, fontSize: 18 }}>{e.time}</span>
-                <span style={{ fontSize: 10, fontWeight: 700, textTransform: "uppercase" }}>{DIAS_CURTOS[e.weekday]}</span>
+                <span style={{ fontSize: 11, fontWeight: 800, textTransform: "uppercase", letterSpacing: 0.5 }}>{DIAS_CURTOS[e.weekday]}</span>
+                <span style={{ fontWeight: 900, fontSize: 20, lineHeight: 1.05 }}>{e.time}</span>
               </div>
               <div className="grow">
-                <div className="kicker">{e.kindLabel}</div>
-                <div style={{ fontWeight: 700, fontSize: 16, marginTop: 2 }}>{e.title}</div>
+                <div className="kicker" style={{ color: COR[e.kind] ?? "var(--lime)" }}>{e.kindLabel}</div>
+                <div style={{ fontWeight: 800, fontSize: 17, marginTop: 2 }}>{e.title}</div>
                 <div style={{ fontSize: 13, marginTop: 2 }} className="muted">{e.place}</div>
                 <div className="row" style={{ gap: 6, marginTop: 8 }}>
                   <div className="faces" aria-hidden="true">
@@ -110,7 +113,7 @@ export default function Agenda() {
             </>
           );
           return (
-            <div key={e.id} className="card sm" style={{ borderRadius: 20, display: "flex", gap: 14, alignItems: "stretch" }}>
+            <div key={e.id} className="card sm" style={{ borderRadius: 24, padding: 10, display: "flex", gap: 14, alignItems: "stretch" }}>
               {e.href ? (
                 <Link to={e.href} style={{ display: "flex", gap: 14, flex: 1, minWidth: 0, color: "inherit", textDecoration: "none" }}>
                   {body}
@@ -121,7 +124,7 @@ export default function Agenda() {
               <button
                 type="button"
                 className={`pill sm ${me ? "on" : "outline"}`}
-                style={{ alignSelf: "center" }}
+                style={{ alignSelf: "center", marginRight: 4 }}
                 aria-pressed={me}
                 aria-label={`${me ? "Vou" : "Marcar que vou"}: ${e.title}`}
                 onClick={() => attempt(() => toggleEventGoing(e.id))}

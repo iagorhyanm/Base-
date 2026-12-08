@@ -33,8 +33,8 @@ export interface Attempt {
 
 export const STATUS: Record<CodeStatus, { label: string; bg: string }> = {
   rascunho: { label: "Rascunho", bg: "#BFC9BC" },
-  agendado: { label: "Agendado", bg: "#E6C99A" },
-  no_ar: { label: "No ar", bg: "#C8F169" },
+  agendado: { label: "Agendado", bg: "#FFD23F" },
+  no_ar: { label: "No ar", bg: "#C6F432" },
   encerrado: { label: "Encerrado", bg: "#BFC9BC" },
 };
 
@@ -73,7 +73,7 @@ export const fromInputs = (date: string, time: string) => new Date(`${date}T${ti
 
 /** Desenha o QR Code (alto contraste, cores da Base). */
 export const qrDataUrl = (text: string, size = 900) =>
-  QRCode.toDataURL(text, { width: size, margin: 1, errorCorrectionLevel: "M", color: { dark: "#0E1A14", light: "#F2EAD9" } });
+  QRCode.toDataURL(text, { width: size, margin: 1, errorCorrectionLevel: "M", color: { dark: "#07110B", light: "#F5F0E6" } });
 
 /** Distância legível: "uns 2,3 km" ou "uns 350 m". */
 export const distanciaTexto = (m: number) => (m >= 1000 ? `uns ${(m / 1000).toFixed(1).replace(".", ",")} km` : `uns ${Math.round(m / 10) * 10} m`);

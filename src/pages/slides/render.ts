@@ -17,12 +17,12 @@ export interface BaseSlide {
 
 /** Cores dos slides da Base (fundo e cor do texto). */
 export const CORES: { bg: string; fg: string; nome: string }[] = [
-  { bg: "#0E1A14", fg: "#F2EAD9", nome: "Verde escuro" },
-  { bg: "#C8F169", fg: "#0E1A14", nome: "Lima" },
-  { bg: "#F2EAD9", fg: "#0E1A14", nome: "Creme" },
-  { bg: "#F08A5D", fg: "#0E1A14", nome: "Laranja" },
-  { bg: "#6CC4E8", fg: "#0E1A14", nome: "Azul" },
-  { bg: "#B49CF0", fg: "#0E1A14", nome: "Roxo" },
+  { bg: "#07110B", fg: "#F5F0E6", nome: "Verde escuro" },
+  { bg: "#C6F432", fg: "#07110B", nome: "Lima" },
+  { bg: "#F5F0E6", fg: "#07110B", nome: "Creme" },
+  { bg: "#FF7A59", fg: "#07110B", nome: "Laranja" },
+  { bg: "#5BC0EB", fg: "#07110B", nome: "Azul" },
+  { bg: "#B69CFF", fg: "#07110B", nome: "Roxo" },
 ];
 export const corDe = (bg: string) => CORES.find((c) => c.bg === bg) ?? CORES[0];
 

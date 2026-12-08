@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { onRootChange, rootCall, serverNow } from "../../data/store";
 import { Logo } from "../../components/Logo";
 
-export const ANS = ["#C8F169", "#F08A5D", "#6CC4E8", "#B49CF0"];
+export const ANS = ["#C6F432", "#FF7A59", "#5BC0EB", "#B69CFF"];
 export const LETTERS = ["A", "B", "C", "D"];
 export const POINTS_LABEL: Record<string, string> = { normal: "1000", dobro: "2000", sem: "0" };
 
@@ -119,7 +119,7 @@ export function Letter({ i, size = 40, font = 20 }: { i: number; size?: number; 
 export function RootLogo({ size = 30 }: { size?: number }) {
   return (
     <span className="row" style={{ display: "inline-flex", gap: size * 0.3, alignItems: "center", fontFamily: "var(--font-title)", fontWeight: 900, fontSize: size, letterSpacing: -size / 30, lineHeight: 1 }}>
-      <Logo height={size * 0.78} label="Base" /> <span style={{ color: "var(--lime)" }}>ROOT</span>
+      <Logo height={size * 0.78} label="Base" /> <span style={{ color: "var(--violet)" }}>ROOT</span>
     </span>
   );
 }
@@ -144,4 +144,4 @@ export function Stage({ children, label }: { children: React.ReactNode; label: s
 
 export const fmt = (n: number) => n.toLocaleString("pt-BR");
 export const ini = (name: string) => name.trim().slice(0, 2).toUpperCase();
-export const avatarColor = (i: number) => ["#C8F169", "#F08A5D", "#6CC4E8", "#B49CF0", "#F2EAD9", "#E6C99A"][i % 6];
+export const avatarColor = (i: number) => ["#C6F432", "#FF7A59", "#5BC0EB", "#B69CFF", "#F5F0E6", "#FFD23F"][i % 6];

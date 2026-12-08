@@ -27,7 +27,7 @@ export default function CheckinImprimir() {
     <div className="print-page">
       <style>{`
         @page { size: A4; margin: 16mm; }
-        .print-page { background: #fff; color: #0E1A14; min-height: 100dvh; padding: 32px; display: flex; flex-direction: column; align-items: center; gap: 18px; text-align: center; }
+        .print-page { background: #fff; color: #07110B; min-height: 100dvh; padding: 32px; display: flex; flex-direction: column; align-items: center; gap: 18px; text-align: center; }
         .print-page img { width: min(150mm, 90vw); height: auto; }
         @media print { .no-print { display: none !important; } .print-page { min-height: auto; padding: 0; } }
       `}</style>

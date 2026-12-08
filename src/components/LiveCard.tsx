@@ -57,7 +57,7 @@ export function LiveCard({ moment }: { moment: LiveMoment }) {
                   aria-pressed={isMine}
                   onClick={() => attempt(() => respondMoment({ option: i }))}
                 >
-                  <span className="bar" style={{ width: reveal ? `${r.pct[i]}%` : "0%" }} />
+                  <span className="bar" style={{ ["--p" as string]: reveal ? r.pct[i] / 100 : 0 }} />
                   <span className="lbl">{label}</span>
                   {reveal && <span className="pct">{r.pct[i]}%</span>}
                 </button>

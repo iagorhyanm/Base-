@@ -66,7 +66,7 @@ function buildUser(): User {
     username: me.nickname.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, ""),
     pg: p.pg || "",
     bio: p.bio || "",
-    avatarColor: p.avatarColor || "#C8F169",
+    avatarColor: p.avatarColor || "#C6F432",
     avatarImage: fileUrl(p.avatarUrl),
     coverImage: fileUrl(p.coverUrl),
     lessonDays: p.lessonDays || 0,
@@ -98,7 +98,7 @@ function build(): AppState {
     const pv = votes.get(p.id) ?? [];
     const options = arr(d.poll?.options);
     return {
-      id: p.id, authorId: p.device ?? "", authorName: d.authorName, authorIni: d.authorIni, avatarColor: d.avatarColor || "#C8F169",
+      id: p.id, authorId: p.device ?? "", authorName: d.authorName, authorIni: d.authorIni, avatarColor: d.avatarColor || "#C6F432",
       pg: d.pg, createdAt: p.created, tag: d.tag, image: fileUrl(d.image), bg: d.bg || undefined, overlay: d.overlay || undefined,
       caption: d.caption, amem: amens.get(p.id)?.length ?? 0, amemByMe: (amens.get(p.id) ?? []).some((a) => a.mine),
       saved: saved.has(p.id), comments: (comments.get(p.id) ?? []).map((c) => ({ id: c.id, authorId: c.mine ? user.id : c.device, name: c.data.name, text: c.data.text })),
@@ -140,7 +140,7 @@ function build(): AppState {
   const read = new Set(arr(me?.profile.readNotifs));
   const joined = me?.created ?? 0;
   const notifications: Notification[] = raw.notifications.map((n) => ({
-    id: n.id, who: n.data.who, text: n.data.text, createdAt: n.created, icon: n.data.icon || "agenda", color: n.data.color || "#C8F169",
+    id: n.id, who: n.data.who, text: n.data.text, createdAt: n.created, icon: n.data.icon || "agenda", color: n.data.color || "#C6F432",
     href: n.data.href || "/", read: read.has(n.id) || n.created < joined,
   }));
 
@@ -434,7 +434,7 @@ async function patchMe(args: { nickname?: string; set?: Record<string, unknown>;
 function notify(device: string | undefined, text: string, icon: Notification["icon"], href: string) {
   const u = requireMe();
   if (!device || device === u.id) return;
-  call("create", { col: "notifications", ref: device, data: { who: u.nickname, text, icon, color: icon === "oracao" ? "#E6C99A" : "#F2EAD9", href } }).catch(() => undefined);
+  call("create", { col: "notifications", ref: device, data: { who: u.nickname, text, icon, color: icon === "oracao" ? "#FFD23F" : "#F5F0E6", href } }).catch(() => undefined);
 }
 
 // ---------------------------------------------------------------- jovens no app
@@ -513,7 +513,7 @@ export async function createPost(input: NewPost) {
         data: {
           authorName: u.name, authorIni: initials(u.name), avatarColor: u.avatarColor, pg: input.linkedTo || "", tag: input.tag,
           caption: input.caption, linkedTo: input.linkedTo, audience: input.audience, image,
-          bg: image || input.tag === "Enquete" ? "" : "#1F3A2B",
+          bg: image || input.tag === "Enquete" ? "" : "#172A1F",
           overlay: !image && input.tag === "Versículo" ? input.caption : "",
           poll: input.tag === "Enquete" && input.pollOptions?.length ? { options: input.pollOptions } : undefined,
         },
@@ -729,7 +729,7 @@ export const scratchDraw = (drawId: string) => run(() => call("scratch", { drawI
 /** Recado direto para alguém (vira notificação dele): "Mandar mensagem" e "Orar juntos". */
 export async function sendNote(device: string, text: string) {
   const u = requireMe();
-  await call("create", { col: "notifications", ref: device, data: { who: u.nickname, text, icon: "oracao", color: "#E6C99A", href: "/oracao" } });
+  await call("create", { col: "notifications", ref: device, data: { who: u.nickname, text, icon: "oracao", color: "#FFD23F", href: "/oracao" } });
 }
 
 // ---------------------------------------------------------------- base root
@@ -785,7 +785,7 @@ function wantPerson(id: string) {
       const r = await call<Record<string, Omit<Person, "id">>>("names", { ids });
       for (const id of ids) {
         const x = r[id];
-        people.set(id, { p: x ? { id, nickname: x.nickname, pg: x.pg ?? "", avatarColor: x.avatarColor || "#C8F169", avatarUrl: fileUrl(x.avatarUrl) } : null, at: Date.now() });
+        people.set(id, { p: x ? { id, nickname: x.nickname, pg: x.pg ?? "", avatarColor: x.avatarColor || "#C6F432", avatarUrl: fileUrl(x.avatarUrl) } : null, at: Date.now() });
       }
       peopleListeners.forEach((l) => l());
     } catch {
@@ -808,7 +808,7 @@ export function usePerson(id: string | undefined | null): Person | null {
     };
   }, [id, mine]);
   if (!id) return null;
-  if (mine && me) return { id: me.id, nickname: me.nickname, pg: me.profile.pg || "", avatarColor: me.profile.avatarColor || "#C8F169", avatarUrl: fileUrl(me.profile.avatarUrl) };
+  if (mine && me) return { id: me.id, nickname: me.nickname, pg: me.profile.pg || "", avatarColor: me.profile.avatarColor || "#C6F432", avatarUrl: fileUrl(me.profile.avatarUrl) };
   return people.get(id)?.p ?? null;
 }
 

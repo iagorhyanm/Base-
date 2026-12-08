@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { BookOpen, Gamepad2, QrCode, Star } from "lucide-react";
 import { BackButton } from "../../components/BackButton";
 import { callServer, onCheckinChange } from "../../data/store";
+import { Abas } from "../../components/Conquistas";
 import { diaCurto, hora } from "./common";
 
 interface Item { id: string; source: "checkin" | "base_root" | "licao" | "outro"; label: string; points: number; at: number }
@@ -16,10 +17,10 @@ const FILTROS = [
 ] as const;
 
 const ICONE = {
-  checkin: { Icon: QrCode, c: "#C8F169" },
-  base_root: { Icon: Gamepad2, c: "#B49CF0" },
-  licao: { Icon: BookOpen, c: "#E6C99A" },
-  outro: { Icon: Star, c: "#6CC4E8" },
+  checkin: { Icon: QrCode, c: "#C6F432" },
+  base_root: { Icon: Gamepad2, c: "#B69CFF" },
+  licao: { Icon: BookOpen, c: "#FFD23F" },
+  outro: { Icon: Star, c: "#5BC0EB" },
 };
 
 const quando = (t: number) => {
@@ -56,28 +57,31 @@ export default function Pontos() {
       {err && <p className="px muted">{err}</p>}
 
       <section className="px">
-        <div style={{ background: "var(--surface)", borderRadius: 26, padding: "22px 20px" }}>
-          <div className="eyebrow">Total no trimestre</div>
-          <div style={{ fontFamily: "var(--font-title)", fontWeight: 900, fontSize: 64, lineHeight: 1, color: "var(--lime)", margin: "6px 0" }}>
+        <div className="blk lime" style={{ borderRadius: 32, padding: "20px 18px" }}>
+          <svg className="blk-shape" aria-hidden="true" width="220" height="220" viewBox="0 0 100 100" style={{ right: -70, top: -60 }}>
+            <circle cx="50" cy="50" r="40" fill="none" stroke="#07110B" strokeWidth="14" />
+          </svg>
+          <div style={{ fontSize: 12, fontWeight: 800, letterSpacing: 1, textTransform: "uppercase" }}>Total no trimestre</div>
+          <div className="pop" style={{ fontWeight: 900, fontSize: 64, lineHeight: 1, letterSpacing: -2.5, margin: "6px 0 10px" }}>
             {r ? r.quarterTotal.toLocaleString("pt-BR") : "..."}
           </div>
           {r && (
-            <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
-              <span className="tag">{r.position}º lugar na Base</span>
-              {r.nextGap !== null && r.position > 1 && <span className="muted" style={{ fontSize: 14 }}>faltam {r.nextGap} pro {r.position - 1}º</span>}
-              {r.position === 1 && r.quarterTotal > 0 && <span className="muted" style={{ fontSize: 14 }}>você está na frente</span>}
+            <div className="row" style={{ gap: 8, justifyContent: "space-between", fontSize: 14, fontWeight: 700 }}>
+              <span>{r.position}º lugar na Base</span>
+              {r.nextGap !== null && r.position > 1 && <span>faltam {r.nextGap} pro {r.position - 1}º</span>}
+              {r.position === 1 && r.quarterTotal > 0 && <span>você está na frente</span>}
+            </div>
+          )}
+          {r && r.nextGap !== null && r.position > 1 && (
+            <div aria-hidden="true" style={{ height: 8, borderRadius: 4, background: "rgba(7,17,11,.15)", marginTop: 10, overflow: "hidden" }}>
+              <div className="fill-bar" style={{ height: "100%", borderRadius: 4, background: "#07110B", width: "100%", transform: `scaleX(${Math.max(0.04, r.quarterTotal / (r.quarterTotal + r.nextGap))})`, animation: "none", transition: "transform var(--d5) var(--e-io)" }} />
             </div>
           )}
         </div>
       </section>
 
-      <div className="px row" role="tablist" aria-label="Filtrar histórico" style={{ gap: 8, margin: "16px 0 8px", overflowX: "auto" }}>
-        {FILTROS.map((f) => (
-          <button key={f.label} type="button" role="tab" aria-selected={f.label === filtro} className={`pill sm${f.label === filtro ? "" : " outline"}`}
-            style={f.label === filtro ? { background: "var(--text)", color: "var(--bg)" } : undefined} onClick={() => setFiltro(f.label)}>
-            {f.label}
-          </button>
-        ))}
+      <div className="px" style={{ margin: "14px 0 10px" }}>
+        <Abas abas={FILTROS.map((f) => f.label)} aba={filtro} onChange={setFiltro} label="Filtrar histórico" />
       </div>
 
       <ul className="px stack" style={{ listStyle: "none", margin: 0, gap: 4 }}>
@@ -86,7 +90,7 @@ export default function Pontos() {
           const { Icon, c } = ICONE[i.source] ?? ICONE.outro;
           return (
             <li key={i.id} className="row" style={{ gap: 12, padding: "12px 0", borderBottom: "1px solid var(--line)" }}>
-              <span style={{ width: 42, height: 42, borderRadius: 14, background: c, color: "#0E1A14", display: "grid", placeItems: "center", flexShrink: 0 }}>
+              <span style={{ width: 42, height: 42, borderRadius: 14, background: c, color: "#07110B", display: "grid", placeItems: "center", flexShrink: 0 }}>
                 <Icon size={20} aria-hidden="true" />
               </span>
               <span className="grow" style={{ minWidth: 0 }}>

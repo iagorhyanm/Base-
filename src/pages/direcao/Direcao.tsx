@@ -16,7 +16,7 @@ type Member = {
 type Tag = { id: string; key: string | null; name: string; color: string; perms: string[]; system: boolean };
 
 const PERM_LABELS = PERMS as Record<string, string>;
-const TAG_COLORS = ["#C8F169", "#6CC4E8", "#F08A5D", "#B49CF0", "#E6C99A", "#9FD4B0", "#F2EAD9"];
+const TAG_COLORS = ["#C6F432", "#5BC0EB", "#FF7A59", "#B69CFF", "#FFD23F", "#9FD4B0", "#F5F0E6"];
 const fmtPhone = (p: string) => (p.length === 11 ? `(${p.slice(0, 2)}) ${p.slice(2, 7)}-${p.slice(7)}` : p.length === 10 ? `(${p.slice(0, 2)}) ${p.slice(2, 6)}-${p.slice(6)}` : p);
 
 /** Tela da Direção: membros, tags e permissões, notificações e limpeza. */
@@ -97,7 +97,7 @@ function Membros({ tags }: { tags: Tag[] }) {
         <Stat v={all.filter((m) => m.religion === "adventista").length} l="adventistas" />
         <Stat v={all.filter((m) => m.religion === "visita").length} l="visitas" c="var(--sand)" />
         <Stat v={all.filter((m) => m.push).length} l="com notificações" c="var(--green)" />
-        <Stat v={all.filter((m) => m.installed).length} l="com o app instalado" c="#6CC4E8" />
+        <Stat v={all.filter((m) => m.installed).length} l="com o app instalado" c="#5BC0EB" />
       </div>
       <label className="row" style={{ gap: 8, padding: "0 14px", borderRadius: 16, background: "var(--surface)", border: "1.5px solid var(--line)" }}>
         <Search size={18} color="var(--text-2)" aria-hidden="true" />
@@ -130,7 +130,7 @@ function Membros({ tags }: { tags: Tag[] }) {
               </span>
               <span className="stack" style={{ gap: 4, alignItems: "flex-end" }} aria-label={`${m.push ? "Notificações ativas" : "Sem notificações"}, ${m.installed ? "app instalado" : "app não instalado"}`}>
                 {m.push ? <Bell size={16} color="var(--green)" aria-hidden="true" /> : <BellOff size={16} color="var(--text-2)" aria-hidden="true" />}
-                <Smartphone size={16} color={m.installed ? "#6CC4E8" : "var(--line)"} aria-hidden="true" />
+                <Smartphone size={16} color={m.installed ? "#5BC0EB" : "var(--line)"} aria-hidden="true" />
               </span>
             </button>
           </li>

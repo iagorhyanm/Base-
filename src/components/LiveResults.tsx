@@ -10,7 +10,7 @@ export function LiveResults({ moment, big }: { moment: LiveMoment; big?: boolean
       <div className="stack" style={{ gap: big ? 16 : 8 }}>
         {moment.options.map((label, i) => (
           <div key={i} className={`opt dark${moment.kind === "quiz" && i === moment.correctIndex ? " right" : ""}`}>
-            <span className="bar" style={{ width: `${r.pct[i]}%` }} />
+            <span className="bar" style={{ ["--p" as string]: r.pct[i] / 100 }} />
             <span className="lbl">{label}</span>
             <span className="pct">{r.pct[i]}%</span>
           </div>

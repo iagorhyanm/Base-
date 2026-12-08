@@ -40,7 +40,7 @@ export default function Grupo() {
     <main style={{ display: "flex", flexDirection: "column", height: "var(--tela)" }}>
       <header className="topbar bordered">
         <BackButton fallback="/grupos" />
-        <span aria-hidden="true" style={{ width: 44, height: 44, borderRadius: 14, background: "var(--green)", color: "var(--on-lime)", display: "flex", alignItems: "center", justifyContent: "center", fontFamily: "var(--font-title)", fontWeight: 900, fontSize: 16, flexShrink: 0 }}>
+        <span aria-hidden="true" style={{ width: 44, height: 44, borderRadius: 14, background: "var(--violet)", color: "var(--on-lime)", display: "flex", alignItems: "center", justifyContent: "center", fontFamily: "var(--font-title)", fontWeight: 900, fontSize: 16, flexShrink: 0 }}>
           {g.name.trim().slice(0, 2).toUpperCase()}
         </span>
         <div className="grow">
@@ -69,7 +69,7 @@ export default function Grupo() {
               )}
               <div style={{ display: "flex", flexDirection: "column", minWidth: 0 }}>
               {showName && <span style={{ fontSize: 11, fontWeight: 700, color: m.color, margin: "0 0 3px 4px" }}>{m.name}</span>}
-              <div style={{ padding: "10px 14px", borderRadius: 18, fontSize: 14, lineHeight: 1.4, background: m.mine ? "var(--lime)" : "var(--surface)", color: m.mine ? "var(--on-lime)" : "var(--text)", overflowWrap: "anywhere" }}>
+              <div style={{ padding: "10px 14px", borderRadius: m.mine ? "20px 20px 6px 20px" : "20px 20px 20px 6px", fontSize: 15, lineHeight: 1.4, background: m.mine ? "var(--lime)" : "var(--surface-2)", color: m.mine ? "var(--on-lime)" : "var(--text)", overflowWrap: "anywhere" }}>
                 {m.mine && <span className="sr-only">Você: </span>}
                 {m.text}
               </div>

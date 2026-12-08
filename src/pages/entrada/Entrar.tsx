@@ -2,7 +2,6 @@ import { useState } from "react";
 import { Eye, EyeOff } from "lucide-react";
 import { login, signup, type SignupData } from "../../data/store";
 import { BackButtonPlain } from "./BackButtonPlain";
-import { Logo } from "../../components/Logo";
 
 type Mode = "inicio" | "cadastro" | "login";
 
@@ -12,18 +11,34 @@ export default function Entrar() {
   if (mode === "cadastro") return <Cadastro onBack={() => setMode("inicio")} onLogin={() => setMode("login")} />;
   if (mode === "login") return <Login onBack={() => setMode("inicio")} onSignup={() => setMode("cadastro")} />;
   return (
-    <main className="px entrada-inicio" style={{ minHeight: "var(--tela)", display: "flex", flexDirection: "column", gap: 28, paddingTop: 48, paddingBottom: 36 }}>
-      <div className="entrada-marca" style={{ flex: 1, display: "flex", flexDirection: "column", justifyContent: "center", gap: 16 }}>
-        <h1 style={{ margin: 0 }}>
-          <Logo height="var(--logo-h, 56px)" />
+    <main className="px entrada-inicio" style={{ minHeight: "var(--tela)", display: "flex", flexDirection: "column", gap: 22, paddingTop: 20, paddingBottom: 28 }}>
+      <div className="entrada-marca" style={{ flex: 1, display: "flex", flexDirection: "column", gap: 18 }}>
+        <div style={{ fontWeight: 900, fontSize: 22, letterSpacing: -0.8 }}>BASE<span style={{ color: "var(--lime)" }}>.</span></div>
+        <div aria-hidden="true" style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gridTemplateRows: "repeat(2, minmax(96px, 1fr))", gap: 8, flex: 1, maxHeight: 320, minHeight: 210 }}>
+          <div className="blk surface" style={{ gridRow: "span 2", borderRadius: 24, padding: 12, justifyContent: "flex-end" }}>
+            <span style={{ fontWeight: 900, fontSize: 13, color: "var(--lime)", letterSpacing: 1 }}>SÁB 9H</span>
+            <span style={{ fontWeight: 800, fontSize: 15, lineHeight: 1.05 }}>Escola Sabatina</span>
+          </div>
+          <div className="blk lime" style={{ borderRadius: 24, alignItems: "center", justifyContent: "center", padding: 0 }}>
+            <svg width="46" height="46" viewBox="0 0 24 24" fill="none" stroke="#07110B" strokeWidth="2.4"><circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="3.5" fill="#07110B" /></svg>
+          </div>
+          <div className="blk violet" style={{ borderRadius: 24, padding: 12, justifyContent: "flex-end" }}>
+            <span style={{ fontWeight: 900, fontSize: 22, letterSpacing: -0.5 }}>PG</span>
+          </div>
+          <div className="blk coral" style={{ gridColumn: "span 2", borderRadius: 24, alignItems: "center", justifyContent: "center" }}>
+            <span style={{ fontWeight: 900, fontSize: 30, letterSpacing: -1 }}>JUNTOS.</span>
+          </div>
+        </div>
+        <h1 style={{ margin: 0, fontWeight: 900, fontSize: 36, lineHeight: 0.95, letterSpacing: -1.4 }}>
+          A BASE AGORA CABE NO SEU <span style={{ color: "var(--lime)" }}>BOLSO.</span>
         </h1>
-        <p style={{ margin: 0, fontSize: 19, color: "var(--text-3)", lineHeight: 1.45 }}>
-          A classe de jovens da Escola Sabatina da Comunidade 21. Lição, sábado, oração e o que rola ao vivo na Base.
+        <p style={{ margin: 0, fontSize: 16, color: "var(--text-soft)", lineHeight: 1.45 }}>
+          A lição da Escola Sabatina, a classe de sábado, os PGs e a galera da Base, num lugar só.
         </p>
       </div>
-      <div className="stack entrada-acoes" style={{ gap: 12 }}>
-        <button type="button" className="cta" onClick={() => setMode("cadastro")}>Criar conta</button>
-        <button type="button" className="pill outline" style={{ minHeight: 52 }} onClick={() => setMode("login")}>Já tenho conta</button>
+      <div className="stack entrada-acoes" style={{ gap: 10 }}>
+        <button type="button" className="cta" onClick={() => setMode("cadastro")}>Criar minha conta</button>
+        <button type="button" className="pill outline" style={{ minHeight: 52 }} onClick={() => setMode("login")}>Já faço parte · Entrar</button>
       </div>
     </main>
   );
@@ -34,7 +49,7 @@ function SenhaField({ id, value, onChange, autoComplete }: { id: string; value: 
   return (
     <div style={{ position: "relative" }}>
       <input id={id} className="field" type={show ? "text" : "password"} value={value} onChange={(e) => onChange(e.target.value)} autoComplete={autoComplete} minLength={6} required style={{ paddingRight: 52 }} />
-      <button type="button" className="act" aria-label={show ? "Esconder senha" : "Mostrar senha"} onClick={() => setShow(!show)} style={{ position: "absolute", right: 4, top: "50%", transform: "translateY(-50%)" }}>
+      <button type="button" className="act" aria-label={show ? "Esconder senha" : "Mostrar senha"} onClick={() => setShow(!show)} style={{ position: "absolute", right: 4, top: "50%", transform: "translateY(-50%)", border: 0, padding: 0, width: 44 }}>
         {show ? <EyeOff size={20} aria-hidden="true" /> : <Eye size={20} aria-hidden="true" />}
       </button>
     </div>

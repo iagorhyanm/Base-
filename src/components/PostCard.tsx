@@ -43,19 +43,19 @@ export function PostCard({ post }: { post: Post }) {
 
   return (
     <article className="post" id={`post-${post.id}`}>
-      <div className="row px" style={{ paddingBottom: 10 }}>
+      <div className="row" style={{ padding: "14px 14px 10px" }}>
         <PersonAvatar id={post.authorId} name={post.authorName} color={post.avatarColor} link />
         <div className="grow">
           {post.authorId && post.authorId !== "sistema" ? (
-            <Link to={`/pessoa/${post.authorId}`} className="person-link" style={{ fontWeight: 700, fontSize: 14 }}>{post.authorName}</Link>
+            <Link to={`/pessoa/${post.authorId}`} className="person-link" style={{ fontWeight: 700, fontSize: 15 }}>{post.authorName}</Link>
           ) : (
-            <div style={{ fontWeight: 700, fontSize: 14 }}>{post.authorName}</div>
+            <div style={{ fontWeight: 700, fontSize: 15 }}>{post.authorName}</div>
           )}
           <div className="small muted">{post.pg ? `${post.pg} · ` : ""}{timeAgo(post.createdAt)}</div>
         </div>
         <span className="tag">{post.tag}</span>
         {podeApagar && (
-          <button type="button" className="icon-btn" aria-label="Apagar publicação" disabled={apagando} onClick={apagar} style={{ marginLeft: 4 }}>
+          <button type="button" className="icon-btn" aria-label="Apagar publicação" disabled={apagando} onClick={apagar} style={{ marginLeft: 2, width: 44, height: 44, borderRadius: 16 }}>
             <Trash2 size={18} aria-hidden="true" />
           </button>
         )}
@@ -72,7 +72,7 @@ export function PostCard({ post }: { post: Post }) {
       ) : null}
 
       {post.poll && (
-        <div className="px stack" style={{ gap: 8, marginTop: 4 }}>
+        <div className="stack" style={{ gap: 8, padding: "4px 14px 0" }}>
           {post.poll.options.map((o, i) => {
             const pct = total ? Math.round((o.votes / total) * 100) : 0;
             return (
@@ -84,7 +84,7 @@ export function PostCard({ post }: { post: Post }) {
                 aria-pressed={post.poll!.myVote === i}
                 onClick={() => attempt(() => votePostPoll(post.id, i))}
               >
-                <span className="bar" style={{ width: voted ? `${pct}%` : "0%" }} />
+                <span className="bar" style={{ ["--p" as string]: voted ? pct / 100 : 0 }} />
                 <span className="lbl">{o.label}</span>
                 {voted && <span className="pct">{pct}%</span>}
               </button>
@@ -94,6 +94,8 @@ export function PostCard({ post }: { post: Post }) {
         </div>
       )}
 
+      {post.caption && <p className="caption">{post.caption}</p>}
+
       <div className="post-actions">
         <button
           type="button"
@@ -102,8 +104,8 @@ export function PostCard({ post }: { post: Post }) {
           aria-label={`Amém, ${post.amem}`}
           onClick={() => attempt(() => toggleAmem(post.id))}
         >
-          <Heart size={22} fill={post.amemByMe ? "currentColor" : "none"} aria-hidden="true" />
-          {post.amem}
+          <Heart key={String(post.amemByMe)} size={18} fill={post.amemByMe ? "currentColor" : "none"} aria-hidden="true" />
+          Amém · {post.amem}
         </button>
         <button
           type="button"
@@ -112,39 +114,37 @@ export function PostCard({ post }: { post: Post }) {
           aria-label={`Comentar, ${post.comments.length} comentários`}
           onClick={() => setOpen(!open)}
         >
-          <MessageCircle size={22} aria-hidden="true" />
+          <MessageCircle size={18} aria-hidden="true" />
           {post.comments.length}
         </button>
-        <button type="button" className="act" aria-label="Compartilhar" onClick={() => share(post)}>
-          <Send size={22} aria-hidden="true" />
+        <button type="button" className="act" aria-label="Compartilhar" onClick={() => share(post)} style={{ marginLeft: "auto", padding: 0, width: 44 }}>
+          <Send size={18} aria-hidden="true" />
         </button>
         <button
           type="button"
           className="act"
-          style={{ marginLeft: "auto" }}
+          style={{ padding: 0, width: 44 }}
           aria-pressed={post.saved}
           aria-label={post.saved ? "Remover dos salvos" : "Salvar"}
           onClick={() => attempt(() => toggleSaved(post.id))}
         >
-          <Bookmark size={22} fill={post.saved ? "currentColor" : "none"} aria-hidden="true" />
+          <Bookmark size={18} fill={post.saved ? "currentColor" : "none"} aria-hidden="true" />
         </button>
       </div>
-
-      {post.caption && <p className="caption"><b>{post.authorName}</b> {post.caption}</p>}
 
       {!open && post.comments.length > 0 && (
         <button
           type="button"
           onClick={() => setOpen(true)}
           className="muted"
-          style={{ background: "none", border: 0, padding: "6px 20px", minHeight: 32, fontSize: 13 }}
+          style={{ background: "none", border: 0, padding: "0 16px 12px", minHeight: 32, fontSize: 13 }}
         >
           Ver {post.comments.length === 1 ? "1 comentário" : `os ${post.comments.length} comentários`}
         </button>
       )}
 
       {open && (
-        <div className="px" style={{ marginTop: 10 }}>
+        <div style={{ padding: "0 14px 14px" }}>
           {post.comments.map((c) => (
             <div key={c.id} className="row" style={{ gap: 8, margin: "0 0 8px", alignItems: "flex-start" }}>
               <PersonAvatar id={c.authorId} name={c.name} size={26} fontSize={10} link />

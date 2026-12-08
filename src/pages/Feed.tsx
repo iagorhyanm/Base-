@@ -1,13 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { Bell, MessageCircle, QrCode, Radio } from "lucide-react";
+import { Bell, Gamepad2, MessageCircle, QrCode, Radio } from "lucide-react";
 import { getFeed, markStorySeen, useAppState, useCoordinator } from "../data/store";
 import { licao } from "../data/licao";
 import { PostCard } from "../components/PostCard";
 import { LiveCard } from "../components/LiveCard";
 import { StoryViewer } from "../components/StoryViewer";
 import { attempt } from "../components/Toast";
-import { Logo } from "../components/Logo";
 
 type OpenStory = { title: string; text: string; bg: string; href?: string };
 
@@ -26,34 +25,37 @@ export default function Feed() {
   }, [hash]);
 
   const liveCard = live && (
-    <div className="px" style={{ marginBottom: 16 }}>
+    <div className="px" style={{ marginBottom: 18 }}>
       <LiveCard key={live.id} moment={live} />
     </div>
   );
 
+  const hoje = new Date().getDay();
+  const ola = hoje === 6 ? "Bom sábado" : "Olá";
+  const estudados = s.studyDone.length;
+  const root = s.rootActive;
+
   return (
-    <main className="page with-nav">
-      <header className="row feed-head" style={{ justifyContent: "space-between", padding: "20px 20px 12px" }}>
-        <h1 style={{ margin: 0 }}>
-          <Logo height={24} />
-        </h1>
-        <div className="row" style={{ gap: 8 }}>
-          {coord && (
-            <Link to="/ao-vivo" className="icon-btn" aria-label="Painel ao vivo" style={{ color: live ? "var(--live)" : "var(--lime)" }}>
-              <Radio size={22} aria-hidden="true" />
-            </Link>
-          )}
-          <Link to="/checkin" className="icon-btn" aria-label="Fazer check-in">
-            <QrCode size={22} aria-hidden="true" />
-          </Link>
-          <Link to="/notificacoes" className="icon-btn" aria-label={unread ? "Notificações, há novas" : "Notificações"}>
-            <Bell size={22} aria-hidden="true" />
-            {unread && <span className="dot" aria-hidden="true" />}
-          </Link>
-          <Link to="/grupos" className="icon-btn" aria-label="Grupos">
-            <MessageCircle size={22} aria-hidden="true" />
-          </Link>
+    <main className="page with-nav" style={{ paddingTop: 18 }}>
+      <header className="row feed-head" style={{ gap: 10, padding: "0 18px 14px" }}>
+        <div className="grow">
+          <div style={{ fontSize: 14, fontWeight: 500, color: "var(--muted)" }} className="ellipsis">{ola}, {s.user.name.split(" ")[0]}</div>
+          <h1 style={{ margin: 0, fontWeight: 900, fontSize: 34, lineHeight: 1, letterSpacing: -1.5 }}>
+            BASE<span style={{ color: "var(--lime)" }}>.</span>
+          </h1>
         </div>
+        {coord && (
+          <Link to="/ao-vivo" className="icon-btn" aria-label="Painel ao vivo" style={{ color: live ? "var(--live)" : "var(--lime)" }}>
+            <Radio size={22} aria-hidden="true" />
+          </Link>
+        )}
+        <Link to="/grupos" className="icon-btn" aria-label="Grupos">
+          <MessageCircle size={22} aria-hidden="true" />
+        </Link>
+        <Link to="/notificacoes" className="icon-btn" aria-label={unread ? "Notificações, há novas" : "Notificações"}>
+          <Bell size={22} aria-hidden="true" />
+          {unread && <span className="dot" aria-hidden="true" />}
+        </Link>
       </header>
 
       {live?.pinTop && liveCard}
@@ -71,9 +73,9 @@ export default function Feed() {
             aria-label={s.myStory ? "Ver seu story" : "Criar seu story"}
           >
             <span className={`story-ring${s.myStory ? "" : " seen"}`}>
-              <span style={{ background: "var(--text)" }}>{s.myStory ? "EU" : "+"}</span>
+              <span style={{ background: s.myStory ? "var(--cream)" : "var(--surface)", color: s.myStory ? "var(--on-color)" : "var(--lime)" }}>{s.myStory ? "EU" : "+"}</span>
             </span>
-            Seu story
+            Você
           </button>
         </div>
         {s.stories.map((st) => (
@@ -96,16 +98,55 @@ export default function Feed() {
         ))}
       </div>
 
-      <div className="card lime row" style={{ margin: "0 20px 16px", gap: 14 }}>
-        <div className="grow">
-          <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: 1, textTransform: "uppercase" }}>Sábado · 9h</div>
-          <div style={{ fontFamily: "var(--font-title)", fontWeight: 900, fontSize: 22, lineHeight: 1.05, marginTop: 4 }}>ESCOLA SABATINA</div>
-          <div style={{ fontSize: 13, marginTop: 4 }}>Lição {licao.number} · classe da Base</div>
+      <div className="grid2 px" style={{ marginBottom: 22 }}>
+        <Link to="/sabado" className="blk lime pr" style={{ gridColumn: "span 2", minHeight: 168 }}>
+          <svg className="blk-shape" aria-hidden="true" width="190" height="190" viewBox="0 0 100 100" style={{ right: -40, bottom: -50 }}>
+            <circle cx="50" cy="50" r="48" fill="none" stroke="#07110B" strokeWidth="10" />
+            <circle cx="50" cy="50" r="22" fill="#07110B" />
+          </svg>
+          <span className="blk-chip">Sábado · 9h</span>
+          <span style={{ flex: 1, minHeight: 14 }} />
+          <span className="blk-title">Escola<br />Sabatina</span>
+          <span className="row" style={{ justifyContent: "space-between", marginTop: 8, position: "relative" }}>
+            <span style={{ fontSize: 14, fontWeight: 600 }}>Lição {licao.number}{s.classGoingCount ? ` · ${s.classGoingCount} confirmados` : ""}</span>
+            <span className="blk-btn">{s.classGoing ? "Vou estar lá" : "Vou"}</span>
+          </span>
+        </Link>
+        <Link to="/licao" className="blk coral pr" style={{ minHeight: 150, padding: 16, gap: 6 }}>
+          <span
+            aria-hidden="true"
+            style={{ width: 54, height: 54, borderRadius: 27, background: `conic-gradient(#07110B 0 ${(estudados / 6) * 100}%, rgba(7,17,11,.18) 0)`, display: "flex", alignItems: "center", justifyContent: "center" }}
+          >
+            <span style={{ width: 40, height: 40, borderRadius: 20, background: "var(--coral)", display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 900, fontSize: 14 }}>{estudados}/6</span>
+          </span>
+          <span style={{ flex: 1 }} />
+          <span style={{ fontWeight: 800, fontSize: 18, lineHeight: 1.1 }}>Lição de hoje</span>
+          <span style={{ fontSize: 13, fontWeight: 600 }}>{s.user.studyStreak === 1 ? "1 dia seguido" : `${s.user.studyStreak} dias seguidos`}</span>
+        </Link>
+        <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+          <Link to="/checkin" className="blk sky pr" style={{ flex: 1, borderRadius: 24, padding: 14, flexDirection: "row", alignItems: "center", gap: 10 }}>
+            <QrCode size={26} strokeWidth={2.2} aria-hidden="true" style={{ flexShrink: 0 }} />
+            <span style={{ display: "flex", flexDirection: "column", minWidth: 0 }}>
+              <span style={{ fontWeight: 800, fontSize: 15 }}>Check-in</span>
+              <span style={{ fontSize: 12, fontWeight: 600 }}>ganhe pontos</span>
+            </span>
+          </Link>
+          <Link to="/root/entrar" className="blk violet pr" style={{ flex: 1, borderRadius: 24, padding: 14, flexDirection: "row", alignItems: "center", gap: 10 }}>
+            <Gamepad2 size={26} strokeWidth={2.2} aria-hidden="true" style={{ flexShrink: 0 }} />
+            <span style={{ display: "flex", flexDirection: "column", minWidth: 0 }}>
+              <span style={{ fontWeight: 800, fontSize: 15 }}>Base Root</span>
+              <span style={{ fontSize: 12, fontWeight: 600 }}>{root ? "sala aberta" : "quiz no sábado"}</span>
+            </span>
+          </Link>
         </div>
-        <Link to="/sabado" className="pill dark">{s.classGoing ? "Vou estar lá" : "Vou!"}</Link>
       </div>
 
       {live && !live.pinTop && liveCard}
+
+      <div className="sec-head px" style={{ marginBottom: 12 }}>
+        <h2>Da galera</h2>
+        <Link to="/novo">Postar</Link>
+      </div>
 
       {getFeed(s).map((p) => (
         <PostCard key={p.id} post={p} />

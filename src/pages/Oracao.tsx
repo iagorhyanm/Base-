@@ -15,22 +15,25 @@ export default function Oracao() {
   const [anon, setAnon] = useState(false);
 
   return (
-    <main className="page">
-      <header className="topbar" style={{ paddingBottom: 20 }}>
+    <main className="page" style={{ paddingBottom: 40 }}>
+      <header className="topbar" style={{ paddingBottom: 14 }}>
         <BackButton fallback="/licao" />
         <h1 className="title-l grow">Mural de oração</h1>
       </header>
 
-      <div className="card sand row" style={{ margin: "0 20px 14px", gap: 12 }}>
-        <div className="grow">
-          <div style={{ fontFamily: "var(--font-title)", fontWeight: 900, fontSize: 30, lineHeight: 1 }}>{prayersThisWeek(s)}</div>
-          <div style={{ fontSize: 13, fontWeight: 600, marginTop: 2 }}>orações feitas pela Base essa semana</div>
-        </div>
-        <button type="button" className="pill dark" onClick={() => setOpen(true)}>Pedir oração</button>
+      <div className="blk sun" style={{ margin: "0 18px 12px", borderRadius: 32, padding: 18 }}>
+        <svg className="blk-shape" aria-hidden="true" width="150" height="150" viewBox="0 0 24 24" style={{ right: -24, bottom: -30, opacity: 0.14 }}>
+          <path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8z" fill="#07110B" />
+        </svg>
+        <div style={{ fontWeight: 900, fontSize: 52, lineHeight: 1, letterSpacing: -2, position: "relative" }}>{prayersThisWeek(s)}</div>
+        <div style={{ fontSize: 15, fontWeight: 700, marginTop: 4, maxWidth: 220, position: "relative" }}>orações feitas pela Base essa semana</div>
+        <button type="button" className="pill dark" style={{ alignSelf: "flex-start", marginTop: 14, minHeight: 48, position: "relative" }} onClick={() => setOpen(true)}>
+          <HandHeart size={18} aria-hidden="true" /> Pedir oração
+        </button>
       </div>
 
       {s.myDraws.length > 0 && (
-        <section className="px stack" style={{ gap: 10, marginBottom: 18 }} aria-labelledby="meus-pedidos">
+        <section className="px stack" style={{ gap: 10, marginBottom: 18, marginTop: 8 }} aria-labelledby="meus-pedidos">
           <h2 id="meus-pedidos" className="h2">Meus pedidos de oração</h2>
           <p className="small muted" style={{ margin: 0 }}>Os pedidos que você recebeu no Envelope de oração. Ore por eles todo dia.</p>
           {s.myDraws.map((d) =>
@@ -56,14 +59,14 @@ export default function Oracao() {
         {s.prayers.map((r) => (
           <article key={r.id} className="card">
             <div className="row">
-              <PersonAvatar id={r.authorId || null} name={r.name} color={r.color} size={34} fontSize={12} link={!!r.authorId} />
+              <PersonAvatar id={r.authorId || null} name={r.name} color={r.color} size={40} fontSize={13} link={!!r.authorId} />
               <div className="grow">
-                <div style={{ fontWeight: 700, fontSize: 14 }}>{r.name}{r.authorId === s.user.id && " (você)"}</div>
+                <div style={{ fontWeight: 700, fontSize: 15 }}>{r.name}{r.authorId === s.user.id && " (você)"}</div>
                 <div className="small muted">{r.pg ? `${r.pg} · ` : ""}{timeAgo(r.createdAt)}</div>
               </div>
               {r.answered && <span className="tag lime">Respondida</span>}
             </div>
-            <p style={{ margin: "10px 0 0", fontSize: 14, lineHeight: 1.5 }}>{r.text}</p>
+            <p style={{ margin: "12px 0 0", fontSize: 15, lineHeight: 1.5, color: "var(--text-body)" }}>{r.text}</p>
             <div className="row" style={{ marginTop: 12, gap: 8, flexWrap: "wrap" }}>
               <button
                 type="button"

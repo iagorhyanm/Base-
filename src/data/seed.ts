@@ -5,7 +5,7 @@ import type { User } from "../types";
  * os iniciais são criados por shared/core.js (ensureSeed / ensureBasics).
  */
 
-export const AVATAR_COLORS = ["#C8F169", "#9FD4B0", "#E6C99A", "#F2EAD9", "#BFC9BC"];
+export const AVATAR_COLORS = ["#C6F432", "#9FD4B0", "#FFD23F", "#F5F0E6", "#BFC9BC"];
 
 /** Perfil vazio, usado enquanto os dados carregam. */
 export const EMPTY_USER: User = {
@@ -14,7 +14,7 @@ export const EMPTY_USER: User = {
   username: "",
   pg: "",
   bio: "",
-  avatarColor: "#C8F169",
+  avatarColor: "#C6F432",
   lessonDays: 0,
   studyStreak: 0,
   saturdays: 0,

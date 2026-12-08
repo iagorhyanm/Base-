@@ -15,6 +15,8 @@ const TIPOS: { tag: PostTag; label: string; Icon: typeof Camera }[] = [
   { tag: "Enquete", label: "Enquete", Icon: BarChart3 },
 ];
 
+const COR_TIPO: Record<string, string> = { Foto: "var(--sky)", Testemunho: "var(--coral)", "Versículo": "var(--sun)", Enquete: "var(--violet)" };
+
 const QUEM_VE = ["Toda a Base", "Só o meu PG"];
 
 export default function NovoPost() {
@@ -56,25 +58,31 @@ export default function NovoPost() {
     <main className="page">
       <header className="topbar" style={{ justifyContent: "space-between", paddingBottom: 20 }}>
         <BackButton close label="Fechar" />
-        <h1 className="h2" style={{ fontSize: 18 }}>Novo post</h1>
+        <h1 className="h2" style={{ fontSize: 20 }}>Novo post</h1>
         <button type="button" className="pill lime" disabled={!canPost} onClick={publish}>{busy ? "Postando..." : "Postar"}</button>
       </header>
 
       <div className="px stack">
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(4, minmax(0, 1fr))", gap: 8 }} role="group" aria-label="Tipo de post">
-          {TIPOS.map(({ tag: t, label, Icon }) => (
-            <button
-              key={t}
-              type="button"
-              className="template"
-              aria-pressed={tag === t}
-              onClick={() => setTag(t)}
-              style={{ height: 76, alignItems: "center", justifyContent: "center", gap: 6, fontSize: 11, fontWeight: 700, padding: 4 }}
-            >
-              <Icon size={22} aria-hidden="true" />
-              {label}
-            </button>
-          ))}
+        <div className="grid2" style={{ gap: 8 }} role="group" aria-label="Tipo de post">
+          {TIPOS.map(({ tag: t, label, Icon }) => {
+            const on = tag === t;
+            return (
+              <button
+                key={t}
+                type="button"
+                className="pr"
+                aria-pressed={on}
+                onClick={() => setTag(t)}
+                style={{
+                  height: 60, borderRadius: 20, border: `1px solid ${on ? COR_TIPO[t] : "var(--border)"}`, background: on ? COR_TIPO[t] : "var(--surface)",
+                  color: on ? "var(--on-color)" : "var(--text)", display: "flex", alignItems: "center", gap: 10, padding: "0 14px", fontSize: 15, fontWeight: 700, minWidth: 0,
+                }}
+              >
+                <Icon size={22} strokeWidth={2.2} aria-hidden="true" style={{ flexShrink: 0 }} />
+                {label}
+              </button>
+            );
+          })}
         </div>
 
         <div>
@@ -139,7 +147,7 @@ export default function NovoPost() {
             />
             {image ? (
               <div style={{ position: "relative" }}>
-                <img src={image} alt="Prévia da imagem do post" style={{ width: "100%", borderRadius: 20, maxHeight: 360, objectFit: "cover" }} />
+                <img src={image} alt="Prévia da imagem do post" style={{ width: "100%", borderRadius: 26, maxHeight: 360, objectFit: "cover" }} />
                 <button type="button" className="icon-btn dark" aria-label="Remover imagem" style={{ position: "absolute", top: 10, right: 10 }} onClick={() => setImage(undefined)}>
                   <Trash2 size={18} aria-hidden="true" />
                 </button>
@@ -147,13 +155,16 @@ export default function NovoPost() {
             ) : (
               <label
                 htmlFor="foto"
+                className="pr"
                 style={{
-                  height: 200, borderRadius: 20, background: "var(--surface-2)", display: "flex", flexDirection: "column",
-                  alignItems: "center", justifyContent: "center", gap: 8, color: "var(--text-3)", cursor: "pointer",
+                  height: 190, borderRadius: 26, border: "2px dashed var(--green-ink)", background: "var(--surface)", display: "flex", flexDirection: "column",
+                  alignItems: "center", justifyContent: "center", gap: 10, color: "var(--text-soft)", cursor: "pointer",
                 }}
               >
-                <ImagePlus size={34} strokeWidth={1.8} aria-hidden="true" />
-                <span style={{ fontSize: 13, fontWeight: 600 }}>Adicionar foto</span>
+                <span style={{ width: 52, height: 52, borderRadius: 18, background: "var(--surface-2)", color: "var(--lime)", display: "flex", alignItems: "center", justifyContent: "center" }}>
+                  <ImagePlus size={26} aria-hidden="true" />
+                </span>
+                <span style={{ fontSize: 15, fontWeight: 600 }}>Adicionar foto</span>
               </label>
             )}
           </div>

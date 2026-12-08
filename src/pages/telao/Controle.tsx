@@ -672,7 +672,7 @@ function PainelEnquete({ p, refId, cmd }: { p: Panel; refId: string | null; cmd:
               const pct = poll.total ? Math.round((poll.counts[i] / poll.total) * 100) : 0;
               return (
                 <div key={i} className="opt dark" style={{ minHeight: 36 }}>
-                  <span className="bar" style={{ width: `${pct}%` }} />
+                  <span className="bar" style={{ ["--p" as string]: pct / 100 }} />
                   <span className="lbl">{o}</span>
                   <span className="pct">{poll.counts[i]}</span>
                 </div>

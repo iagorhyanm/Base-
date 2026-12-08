@@ -25,9 +25,9 @@ export function StoryViewer({ title, text, bg, href, onClose }: Props) {
     <div className="story-view" role="dialog" aria-modal="true" aria-label={`Story: ${title}`}>
       <div>
         <div style={{ height: 3, borderRadius: 2, background: "var(--line)", overflow: "hidden" }}>
-          <div style={{ height: "100%", background: "var(--text)", animation: "story 7s linear forwards" }} />
+          <div style={{ height: "100%", background: "var(--text)", transformOrigin: "left", animation: "story 7s linear forwards" }} />
         </div>
-        <style>{"@keyframes story { from { width: 0 } to { width: 100% } }"}</style>
+        <style>{"@keyframes story { from { transform: scaleX(0) } to { transform: none } }"}</style>
         <div className="row" style={{ justifyContent: "flex-end", marginTop: 12 }}>
           <button type="button" className="icon-btn" aria-label="Fechar story" onClick={onClose}>
             <X size={20} aria-hidden="true" />

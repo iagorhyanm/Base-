@@ -41,28 +41,28 @@ export default function Estudo() {
           <div className="small muted" style={{ fontWeight: 600 }}>Lição {licao.number} · {day.name}</div>
           <div style={{ fontWeight: 800, fontSize: 16 }}>Estudo do dia</div>
         </div>
-        <button
-          type="button"
-          className="icon-btn"
-          aria-label={`Tamanho do texto: ${["normal", "grande", "maior"][size]}`}
-          onClick={() => setSize((size + 1) % TAMANHOS.length)}
-          style={{ fontWeight: 800, fontSize: 14 }}
-        >
-          Aa
-        </button>
+        <div className="row" role="group" aria-label="Tamanho do texto" style={{ gap: 0, borderRadius: 18, border: "1px solid var(--border)", background: "var(--surface)", overflow: "hidden", flexShrink: 0 }}>
+          <button type="button" className="pr" aria-label="Diminuir o texto" disabled={size === 0} onClick={() => setSize(size - 1)} style={{ width: 44, height: 46, border: 0, background: "transparent", fontWeight: 800, fontSize: 14, opacity: size === 0 ? 0.4 : 1 }}>
+            A−
+          </button>
+          <span aria-hidden="true" style={{ width: 1, height: 24, background: "var(--border)" }} />
+          <button type="button" className="pr" aria-label="Aumentar o texto" disabled={size === TAMANHOS.length - 1} onClick={() => setSize(size + 1)} style={{ width: 44, height: 46, border: 0, background: "transparent", fontWeight: 800, fontSize: 17, opacity: size === TAMANHOS.length - 1 ? 0.4 : 1 }}>
+            A+
+          </button>
+        </div>
       </header>
 
       <div className="px stack" style={{ paddingTop: 4 }}>
-        <h1 className="title-l" style={{ fontSize: 30, letterSpacing: -1, lineHeight: 1 }}>{day.title}</h1>
+        <h1 className="title-l" style={{ fontSize: 32, letterSpacing: -1, lineHeight: 1 }}>{day.title}</h1>
 
-        <div className="card sm row" style={{ gap: 12 }}>
-          <BookOpen size={22} color="var(--lime)" aria-hidden="true" />
+        <div className="blk sun row" style={{ flexDirection: "row", gap: 12, padding: "12px 12px 12px 16px", borderRadius: 24 }}>
+          <BookOpen size={22} aria-hidden="true" style={{ flexShrink: 0 }} />
           <div className="grow">
-            <div style={{ fontSize: 11, fontWeight: 700, textTransform: "uppercase" }} className="muted">Leia na Bíblia</div>
-            <div style={{ fontWeight: 700, fontSize: 14 }}>{day.reading}</div>
+            <div style={{ fontSize: 11, fontWeight: 800, letterSpacing: 1, textTransform: "uppercase" }}>Leia na Bíblia</div>
+            <div style={{ fontWeight: 800, fontSize: 15 }}>{day.reading}</div>
           </div>
           <a
-            className="pill lime sm"
+            className="pill dark sm"
             href={`https://www.bible.com/search/bible?q=${encodeURIComponent(day.reading)}`}
             target="_blank"
             rel="noreferrer"
@@ -75,9 +75,9 @@ export default function Estudo() {
 
         <p style={{ margin: 0, fontSize: TAMANHOS[size], lineHeight: 1.6, color: "var(--text-body)" }}>{day.text}</p>
 
-        <section className="card paper on-paper">
-          <div style={{ fontSize: 11, fontWeight: 800, textTransform: "uppercase", letterSpacing: 0.5, color: "var(--mid)" }}>Pergunta do dia</div>
-          <div style={{ fontWeight: 700, fontSize: 15, lineHeight: 1.4, marginTop: 6 }}>{day.question}</div>
+        <section className="card paper on-paper" style={{ borderRadius: 32 }}>
+          <div style={{ fontSize: 11, fontWeight: 800, textTransform: "uppercase", letterSpacing: 1, color: "var(--green-ink)" }}>Pergunta do dia</div>
+          <div style={{ fontWeight: 800, fontSize: 17, lineHeight: 1.3, marginTop: 6 }}>{day.question}</div>
           <label htmlFor="resp" style={{ display: "block", fontSize: 12, fontWeight: 700, marginTop: 12 }}>Sua resposta</label>
           <textarea
             id="resp"
@@ -107,10 +107,10 @@ export default function Estudo() {
             {others.map((a) => (
               <div key={a.id} className="card sm" style={{ padding: "12px 14px" }}>
                 <div className="row" style={{ gap: 8 }}>
-                  <PersonAvatar id={a.authorId || null} name={a.name} color={a.color} size={26} fontSize={10} link={!!a.authorId} />
-                  <span style={{ fontWeight: 700, fontSize: 13 }}>{a.authorId === s.user.id ? `${a.name} (você)` : a.name}</span>
+                  <PersonAvatar id={a.authorId || null} name={a.name} color={a.color} size={32} fontSize={11} link={!!a.authorId} />
+                  <span style={{ fontWeight: 700, fontSize: 15 }}>{a.authorId === s.user.id ? `${a.name} (você)` : a.name}</span>
                 </div>
-                <p style={{ margin: "6px 0 0", fontSize: 14, lineHeight: 1.45, color: "var(--text-body)" }}>{a.text}</p>
+                <p style={{ margin: "8px 0 0", fontSize: 15, lineHeight: 1.45, color: "var(--text-body)" }}>{a.text}</p>
               </div>
             ))}
           </div>

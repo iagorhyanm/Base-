@@ -36,10 +36,10 @@ export function Avatar({ ini, color, size = 40, image, fontSize, label }: Props)
  */
 export function PersonAvatar({ id, name, color, size = 40, fontSize, link = false }: { id?: string | null; name: string; color?: string; size?: number; fontSize?: number; link?: boolean }) {
   const p = usePerson(id && id !== "sistema" ? id : null);
-  const av = <Avatar ini={initials(p?.nickname || name)} color={p?.avatarColor || color || "#C8F169"} image={p?.avatarUrl} size={size} fontSize={fontSize} />;
+  const av = <Avatar ini={initials(p?.nickname || name)} color={p?.avatarColor || color || "#C6F432"} image={p?.avatarUrl} size={size} fontSize={fontSize} />;
   if (!link || !id || id === "sistema") return av;
   return (
-    <Link to={`/pessoa/${id}`} aria-label={`Perfil de ${p?.nickname || name}`} style={{ display: "inline-flex", flexShrink: 0, borderRadius: "50%" }}>
+    <Link to={`/pessoa/${id}`} aria-label={`Perfil de ${p?.nickname || name}`} style={{ display: "inline-flex", flexShrink: 0, borderRadius: "36%" }}>
       {av}
     </Link>
   );
