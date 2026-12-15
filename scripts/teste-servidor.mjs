@@ -285,4 +285,49 @@ const feed = await ana.call("feed");
 const agenda = await ana.call("agenda");
 ok(res.posts >= 1 && feed.posts.length === 0, `limpeza apagou os posts (${res.posts})`);
 ok(agenda.events.length === 1 && agenda.events[0].data.href === "/sabado", "limpeza da agenda mantém a Classe de sábado");
+
+// ---------------------------------------------------------------- Base Lyrics
+{
+  const anon = device("anon");
+  const key = randomUUID().replace(/-/g, "") + randomUUID().replace(/-/g, "");
+  const room = await anon.call("screenOpen", { key });
+  let semPerm = false;
+  try { await ana.call("lyricsSetup", { key, pinOp: "1234", pinLeader: "5678" }); } catch (e) { semPerm = e.status === 403; }
+  ok(semPerm, "Lyrics: só a liderança liga o programa");
+  const setup = await coord.call("lyricsSetup", { key, pinOp: "1234", pinLeader: "5678", name: "Classe teste" });
+  ok(setup.code === room.code, "Lyrics: programa ligado na sala " + setup.code);
+  const song = await coord.call("songSave", { title: "Música teste", parts: [{ tag: "VERSO 1", text: "linha 1" }, { tag: "REFRÃO", text: "linha 2" }] });
+  const again = await coord.call("songSave", { id: song.id, title: "Música teste 2", parts: song.parts });
+  ok(again.id === song.id && again.title === "Música teste 2", "Lyrics: salvar a mesma música duas vezes não duplica");
+  const offId = "abcdefghij" + String(Date.now()).slice(-5);
+  await coord.call("songSave", { id: offId, title: "Feita sem internet", parts: [{ tag: "", text: "x" }] });
+  await coord.call("songSave", { id: offId, title: "Feita sem internet", parts: [{ tag: "", text: "x" }] });
+  const lib = await coord.call("lyricsLibrary");
+  ok(lib.songs.filter((x) => x.id === offId).length === 1 && lib.songs.some((x) => x.id === song.id), "Lyrics: fila offline com id idempotente");
+  const order = await coord.call("lyricsOrderSave", { date: new Date().toISOString().slice(0, 10), title: "Classe", items: [{ id: "i1", kind: "musica", title: "Música", refId: song.id }] });
+  ok((await coord.call("lyricsLibrary")).orders.some((o) => o.id === order.id), "Lyrics: ordem do sábado vai para o programa");
+  let pinErr = 0;
+  for (let i = 0; i < 5; i++) { try { await anon.call("lyricsJoin", { code: setup.code, pin: "0000" }); } catch (e) { if (e.status === 403) pinErr++; } }
+  let limited = false;
+  try { await anon.call("lyricsJoin", { code: setup.code, pin: "1234" }); } catch (e) { limited = e.status === 429; }
+  ok(pinErr === 5 && limited, "Lyrics: no máximo 5 tentativas de PIN por minuto");
+  const lead = await coord.call("lyricsJoin", { code: setup.code });
+  ok(lead.role === "operador", "Lyrics: liderança entra como operador sem PIN");
+  await anon.call("lyricsPush", { key, mirror: { kind: "lyrics", index: 0, songTitle: "Música teste" } });
+  const v = await coord.call("lyricsView", { screenId: lead.screenId, token: lead.token });
+  ok(v.online && v.mirror.songTitle === "Música teste", "Lyrics: celular vê o espelho do telão");
+  await coord.call("lyricsCmd", { screenId: lead.screenId, token: lead.token, cmd: { type: "lyrics.next" } });
+  let invalid = false;
+  try { await coord.call("lyricsCmd", { screenId: lead.screenId, token: lead.token, cmd: { type: "apagar.tudo" } }); } catch (e) { invalid = e.status === 400; }
+  ok(invalid, "Lyrics: comando fora do protocolo é recusado");
+  const pulled = await anon.call("lyricsPull", { key });
+  ok(pulled.length === 1 && pulled[0].cmd.type === "lyrics.next" && pulled[0].role === "operador", "Lyrics: programa busca o comando do celular");
+  ok((await anon.call("lyricsPull", { key })).length === 0, "Lyrics: comando é entregue uma vez só");
+  let badTok = false;
+  try { await anon.call("lyricsCmd", { screenId: lead.screenId, token: "x".repeat(40), cmd: { type: "lyrics.next" } }); } catch (e) { badTok = e.status === 401; }
+  ok(badTok, "Lyrics: token falso é recusado");
+  await coord.call("songDelete", { id: offId });
+  await coord.call("songDelete", { id: song.id });
+  await coord.call("lyricsOrderDelete", { id: order.id });
+}
 console.log("\nTUDO CERTO");

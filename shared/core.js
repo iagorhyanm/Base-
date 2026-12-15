@@ -12,6 +12,7 @@
  *   ref    = a quem o doc se liga (post, momento, jogo...)
  *   uniq   = chave única opcional (ex.: um amém por aparelho em cada post)
  */
+import { parseCommand as parseLyricsCommand, canRun as canRunLyrics, songSchema, orderSchema } from "./lyrics.js";
 
 export const MAX_ROOT_PLAYERS = 200;
 const ROOT_POINTS = { normal: 1000, dobro: 2000, sem: 0 };
@@ -1580,6 +1581,192 @@ export function createCore(store, opts) {
       if (!p || p.col !== "presentations") return true;
       await store.deleteDoc(p.id);
       await store.addChange(["presentations"]);
+      return true;
+    },
+  });
+
+  // ------------------------------------------------------------------ Base Lyrics (projeção instalável)
+  //
+  // O programa do notebook é um telão (screens) com conta da liderança. Ele guarda os PINs
+  // (só o hash vem para cá), espelha o que está no telão (mirror) e busca os comandos dos
+  // celulares que estão fora do Wi-Fi da igreja (lyrics_cmds). Os celulares entram pelo
+  // código da sala + PIN e recebem um token de controle (lyrics_ctrl) com o papel.
+
+  const LYRICS_ONLINE_MS = 20_000;
+  const CTRL_TTL_MS = 12 * 3600_000;
+  const pinHash = (screenId, pin) => opts.sha256(`lyrics-pin:${screenId}:${String(pin ?? "").replace(/\D/g, "")}`);
+
+  async function lyricsRoomByCode(code) {
+    const c = String(code ?? "").replace(/\D/g, "");
+    const s = (await store.findDocs("screens", {})).find((x) => x.data.code === c && x.data.lyrics);
+    return s ?? fail(404, "Nenhum Base Lyrics com esse código. Confira o número no programa.");
+  }
+  async function lyricsCtrl(screenId, token) {
+    if (!token || String(token).length < 20) fail(401, "Entre de novo com o PIN.");
+    const [c] = await store.findDocs("lyrics_ctrl", { uniqPrefix: `lyrics_ctrl:${await opts.sha256(String(token))}` });
+    if (!c || c.ref !== screenId || c.data.exp < now()) fail(401, "Entre de novo com o PIN.");
+    return c;
+  }
+  const lyricsOnline = (s) => now() - (s.data.lyricsSeenAt ?? 0) < LYRICS_ONLINE_MS;
+  const songView = (d) => ({ id: d.id, type: d.data.type ?? "musica", title: d.data.title, author: d.data.author ?? "", key: d.data.key ?? "", parts: d.data.parts ?? [], updated: d.updated });
+  const orderView = (d) => ({ id: d.id, date: d.data.date, title: d.data.title, items: d.data.items ?? [], updated: d.updated, byName: d.data.byName ?? "" });
+
+  /** Grava com id escolhido pelo cliente (fila offline do programa): o mesmo id nunca entra duas vezes. */
+  async function upsertWithId(col, ctx, id, data) {
+    const old = id ? await store.getDoc(id) : null;
+    if (old && old.col !== col) fail(409, "Id em uso.");
+    if (old) return patch(old, data);
+    const t = now();
+    const doc = { id: id || newId(), col, device: ctx.device.id, ref: "", uniq: null, data, created: t, updated: t };
+    await store.insertDoc(doc);
+    await store.addChange([col]);
+    return doc;
+  }
+
+  Object.assign(ops, {
+    /** Programa: liga o Base Lyrics nesta sala e guarda os PINs (só o hash). */
+    async lyricsSetup(ctx, { key, pinOp, pinLeader, name }) {
+      needDevice(ctx);
+      needPerm(ctx, "telao");
+      let s = (await screenByKey(key)) ?? fail(404, "Sala não encontrada.");
+      for (const p of [pinOp, pinLeader]) if (!/^\d{4}$/.test(String(p ?? ""))) fail(400, "PIN de 4 números.");
+      if (pinOp === pinLeader) fail(400, "Os PINs do operador e do líder precisam ser diferentes.");
+      s = await patch(s, {
+        name: clip(name, 40).trim() || s.data.name,
+        lyrics: { ...(s.data.lyrics ?? {}), pinOp: await pinHash(s.id, pinOp), pinLeader: await pinHash(s.id, pinLeader), owner: ctx.device.id },
+        lyricsSeenAt: now(),
+        state: { ...s.data.state, controller: ctx.device.id, controllerName: ctx.device.nickname },
+      });
+      return { id: s.id, code: s.data.code, name: s.data.name };
+    },
+
+    /** Celular: entra na sala pelo código + PIN (no máximo 5 tentativas por minuto). Liderança com a tag telao entra sem PIN. */
+    async lyricsJoin(ctx, { code, pin }) {
+      const s = await lyricsRoomByCode(code);
+      let role = null;
+      if (!pin && ctx.device && can(ctx, "telao")) role = "operador";
+      else {
+        const tries = (await store.findDocs("lyrics_tries", { ref: s.id, order: "desc", limit: 10 })).filter((t) => now() - t.created < 60_000);
+        if (tries.length >= 5) fail(429, "Muitas tentativas. Espere um minuto.");
+        const h = await pinHash(s.id, pin);
+        if (h === s.data.lyrics.pinOp) role = "operador";
+        else if (h === s.data.lyrics.pinLeader) role = "lider";
+        else {
+          await insert("lyrics_tries", ctx.device?.id ?? "", s.id, {});
+          fail(403, "PIN errado.");
+        }
+      }
+      const token = crypto.randomUUID().replace(/-/g, "") + crypto.randomUUID().replace(/-/g, "");
+      await insert("lyrics_ctrl", ctx.device?.id ?? "", s.id, { role, name: ctx.device?.nickname ?? "", exp: now() + CTRL_TTL_MS }, `lyrics_ctrl:${await opts.sha256(token)}`);
+      return { screenId: s.id, token, role, name: s.data.name };
+    },
+
+    /** Celular: o que está no telão agora (espelho do programa). */
+    async lyricsView(ctx, { screenId, token }) {
+      const c = await lyricsCtrl(String(screenId ?? ""), token);
+      const s = await screenById(c.ref);
+      return { name: s.data.name, code: s.data.code, role: c.data.role, online: lyricsOnline(s), mirror: s.data.lyrics?.mirror ?? null, serverNow: now() };
+    },
+
+    /** Celular: manda um comando. Fica na fila até o programa buscar (alguns décimos de segundo). */
+    async lyricsCmd(ctx, { screenId, token, cmd }) {
+      const c = await lyricsCtrl(String(screenId ?? ""), token);
+      const p = parseLyricsCommand(cmd);
+      if (!p.ok) fail(400, p.error);
+      if (!canRunLyrics(c.data.role, p.cmd.type)) fail(403, "Seu papel não pode fazer isso.");
+      const s = await screenById(c.ref);
+      if (!lyricsOnline(s)) fail(409, "O programa do telão está sem internet agora.");
+      await insert("lyrics_cmds", ctx.device?.id ?? "", s.id, { cmd: p.cmd, role: c.data.role, by: c.data.name });
+      return true;
+    },
+
+    /** Programa: busca os comandos da fila (e marca que está ligado). */
+    async lyricsPull(ctx, { key }) {
+      const s = (await screenByKey(key)) ?? fail(404, "Sala não encontrada.");
+      await store.updateDoc(s.id, { ...s.data, lyricsSeenAt: now(), seenAt: now() }, now());
+      const cmds = await store.findDocs("lyrics_cmds", { ref: s.id });
+      for (const c of cmds) await store.deleteDoc(c.id);
+      // Comando velho (programa estava fora) não vale mais.
+      return cmds.filter((c) => now() - c.created < 30_000).map((c) => ({ id: c.id, cmd: c.data.cmd, role: c.data.role, by: c.data.by, at: c.created }));
+    },
+
+    /** Programa: espelha o que está no telão para os celulares. */
+    async lyricsPush(ctx, { key, mirror }) {
+      const s = (await screenByKey(key)) ?? fail(404, "Sala não encontrada.");
+      if (JSON.stringify(mirror ?? null).length > 80_000) fail(413, "Estado grande demais.");
+      await patch(s, { lyrics: { ...(s.data.lyrics ?? {}), mirror: mirror ?? null }, lyricsSeenAt: now(), seenAt: now() });
+      return { serverNow: now() };
+    },
+
+    /** Painel: salas do Base Lyrics (para entrar como operador sem PIN). */
+    async lyricsRooms(ctx) {
+      needDevice(ctx);
+      needPerm(ctx, "telao");
+      return (await store.findDocs("screens", {})).filter((s) => s.data.lyrics).map((s) => ({ id: s.id, code: s.data.code, name: s.data.name, online: lyricsOnline(s) }));
+    },
+
+    /** Programa: tudo o que ele precisa ter no notebook (letras, ordem, slides e quizzes). */
+    async lyricsLibrary(ctx) {
+      needDevice(ctx);
+      needPerm(ctx, "telao");
+      const today = new Date(now() - 2 * 86400_000).toISOString().slice(0, 10);
+      const quizzes = await store.findDocs("root_quizzes", { order: "desc", limit: 100 });
+      return {
+        songs: (await store.findDocs("songs", {})).map(songView),
+        orders: (await store.findDocs("lyrics_orders", {})).map(orderView).filter((o) => o.date >= today),
+        presentations: await Promise.all((await store.findDocs("presentations", { order: "desc", limit: 60 })).map(presentationView)),
+        quizzes: quizzes.map((q) => ({ id: q.id, title: q.data.title || "Quiz sem nome", questions: (q.data.questions ?? []).map((x) => ({ text: x.text ?? "", options: x.options ?? [], correct: x.correct ?? [], timeLimit: x.timeLimit ?? 20 })), updated: q.updated })),
+        serverNow: now(),
+      };
+    },
+
+    async songs(ctx) {
+      needDevice(ctx);
+      needPerm(ctx, "telao");
+      return (await store.findDocs("songs", {})).map(songView).sort((a, b) => a.title.localeCompare(b.title, "pt-BR"));
+    },
+
+    async songSave(ctx, song) {
+      needDevice(ctx);
+      needPerm(ctx, "telao");
+      const r = songSchema.safeParse(song);
+      if (!r.success) fail(400, "Confira o título e as telas da música.");
+      const { id, ...data } = r.data;
+      return songView(await upsertWithId("songs", ctx, id, data));
+    },
+
+    async songDelete(ctx, { id }) {
+      needPerm(ctx, "telao");
+      const d = await store.getDoc(String(id ?? ""));
+      if (d?.col === "songs") {
+        await store.deleteDoc(d.id);
+        await store.addChange(["songs"]);
+      }
+      return true;
+    },
+
+    async lyricsOrders(ctx) {
+      needDevice(ctx);
+      needPerm(ctx, "telao");
+      return (await store.findDocs("lyrics_orders", {})).map(orderView).sort((a, b) => a.date.localeCompare(b.date));
+    },
+
+    async lyricsOrderSave(ctx, order) {
+      const d = needDevice(ctx);
+      needPerm(ctx, "telao");
+      const r = orderSchema.safeParse(order);
+      if (!r.success) fail(400, "Confira a data, o nome e os itens.");
+      const { id, ...data } = r.data;
+      return orderView(await upsertWithId("lyrics_orders", ctx, id, { ...data, byName: d.nickname }));
+    },
+
+    async lyricsOrderDelete(ctx, { id }) {
+      needPerm(ctx, "telao");
+      const d = await store.getDoc(String(id ?? ""));
+      if (d?.col === "lyrics_orders") {
+        await store.deleteDoc(d.id);
+        await store.addChange(["lyrics_orders"]);
+      }
       return true;
     },
   });
