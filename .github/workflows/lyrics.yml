@@ -11,8 +11,29 @@ on:
 permissions:
   contents: write
 
+env:
+  GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+  GH_REPO: ${{ github.repository }}
+
 jobs:
+  # Cria a release como rascunho (com a tag v<versão>) antes dos instaladores subirem.
+  versao:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.v.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: v
+        run: |
+          tag="v$(node -p "require('./lyrics/package.json').version")"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          if ! gh release view "$tag" >/dev/null 2>&1; then
+            gh release create "$tag" --draft --target "$GITHUB_SHA" --title "Base Lyrics ${tag#v}" \
+              --notes "Programa de projeção da Base Jovem. Como instalar: lyrics/COMO-INSTALAR.md"
+          fi
+
   instalador:
+    needs: versao
     strategy:
       fail-fast: false
       matrix:
@@ -42,7 +63,6 @@ jobs:
       - name: Instalador
         working-directory: lyrics
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           # Assinatura é opcional: sem esses segredos o instalador sai sem assinatura.
           CSC_LINK: ${{ secrets.CSC_LINK }}
           CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
@@ -53,3 +73,10 @@ jobs:
         run: |
           if [ -z "$CSC_LINK" ]; then export CSC_IDENTITY_AUTO_DISCOVERY=false; unset CSC_LINK CSC_KEY_PASSWORD; fi
           npx electron-builder ${{ matrix.alvo }} --publish always
+
+  # Só publica quando os dois instaladores subiram.
+  publicar:
+    needs: [versao, instalador]
+    runs-on: ubuntu-latest
+    steps:
+      - run: gh release edit "${{ needs.versao.outputs.tag }}" --draft=false --latest
