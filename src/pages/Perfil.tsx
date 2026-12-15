@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { Camera, ChevronRight, HandHeart, LayoutDashboard, LogOut, MapPin, MonitorPlay, Pencil, QrCode, Radio, Star, Trophy, Users } from "lucide-react";
+import { Camera, ChevronRight, HandHeart, LayoutDashboard, LogOut, MapPin, MonitorPlay, Music, Pencil, QrCode, Radio, Star, Trophy, Users } from "lucide-react";
 import { callServer, logout, updateProfile, useAppState, useCoordinator } from "../data/store";
 import { AVATAR_COLORS } from "../data/seed";
 import { Abas, Conquistas, GradePosts, NumerosPerfil, PerfilBloco } from "../components/Conquistas";
@@ -63,6 +63,7 @@ export default function Perfil() {
           <Atalho to="/checkin" icon={<QrCode size={18} color="var(--lime)" aria-hidden="true" />} label="Check-in" />
           <Atalho to="/pontos" icon={<Star size={18} color="var(--sand)" aria-hidden="true" />} label="Meus pontos" />
           {u.perms.includes("telao") && <Atalho to="/controle" icon={<MonitorPlay size={18} color="var(--lime)" aria-hidden="true" />} label="Controle remoto do telão" />}
+          {u.perms.includes("telao") && <Atalho to="/lyrics" icon={<Music size={18} color="var(--lime)" aria-hidden="true" />} label="Base Lyrics (letras e ordem do sábado)" />}
           {u.perms.includes("checkin") && <Atalho to="/checkin/admin" icon={<MapPin size={18} color="var(--lime)" aria-hidden="true" />} label="Check-in (liderança): criar QR Codes" />}
           {coord && <Atalho to="/ao-vivo" icon={<Radio size={18} color="var(--live)" aria-hidden="true" />} label="Painel Ao Vivo" />}
           {u.perms.includes("root") && <Atalho to="/root" icon={<Trophy size={18} color="#B69CFF" aria-hidden="true" />} label="Base Root (quizzes no telão)" />}

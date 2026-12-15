@@ -112,6 +112,19 @@ O computador guarda a sala ("Sala da Base"): se a página recarregar, o telão v
 
 O quiz, a pergunta aberta e o aviso lançados pela tela **Ao vivo** aparecem no telão quando o modo **Enquete** está no ar. O telão antigo do Base Root (`/root/telao/:id`) continua funcionando.
 
+## Base Lyrics (programa de projeção)
+
+Programa para o notebook do projetor (Windows e Mac, pasta `lyrics/`, Electron). Mostra letras, slides, Base Root, envelope, enquete e check-in no telão. Letras, slides baixados e avisos funcionam sem internet. Instalação: [`lyrics/COMO-INSTALAR.md`](lyrics/COMO-INSTALAR.md).
+
+- **Janelas:** operador (biblioteca, ordem do sábado, telas da música, prévia, controles e QR) e telão em tela cheia no projetor. Teclado: ← →, 1 a 9, B, L, Esc.
+- **Celulares no Wi-Fi:** servidor local na porta 3021 (`/r`), QR e PIN de 4 dígitos. PIN do operador faz tudo; PIN do líder só passa telas e solta quiz ou enquete. No máximo 5 tentativas de PIN por minuto.
+- **Celulares fora do Wi-Fi:** `base.bylab21.com/r/<sala>` (PIN ou conta com a tag Telão). Os comandos passam pelo servidor (`lyricsCmd`) e o notebook busca e aplica (`lyricsPull`/`lyricsPush`).
+- **No app:** `/lyrics` (músicas com partes VERSO/REFRÃO/PONTE/FINAL, tom e autor; montar o sábado arrastando). Quizzes e slides continuam em `/root` e `/slides`.
+- **Sem internet:** tudo fica no SQLite do notebook; o que muda vai para uma fila com IDs fixos e sobe sozinho quando a internet volta.
+- **Protocolo:** `shared/lyrics.js` (zod), usado pelo notebook, pelo servidor e pelo celular. Testes: `node --test scripts/teste-lyrics.mjs` e `cd lyrics && npm test`.
+- **Rodar no computador:** `cd lyrics && npm install && npm start`. Sem Electron (só o motor e o servidor local): `npm run dev:engine` com `LYRICS_API` e `LYRICS_APP`.
+- **Versão nova:** mude `version` em `lyrics/package.json` e crie a tag `vX.Y.Z`; o workflow `.github/workflows/lyrics.yml` gera os instaladores e publica no GitHub Releases. O programa se atualiza sozinho.
+
 ## Apresentações (slides)
 
 Toda apresentação vira uma lista de imagens 1920×1080, uma por slide, para o controle passar slide por slide. Abra **`/slides`** (ou, no controle, Slides › **Nova apresentação**).

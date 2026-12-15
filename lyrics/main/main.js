@@ -8,7 +8,7 @@
  *
  * Variáveis opcionais (para testes): LYRICS_API, LYRICS_APP, LYRICS_PORT.
  */
-import { app, BrowserWindow, ipcMain, safeStorage, screen, powerSaveBlocker, Menu } from "electron";
+import { app, BrowserWindow, ipcMain, safeStorage, screen, powerSaveBlocker, Menu, dialog } from "electron";
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -168,6 +168,10 @@ app.whenReady().then(async () => {
     autoUpdater.checkForUpdatesAndNotify().catch(() => undefined);
     setInterval(() => autoUpdater.checkForUpdatesAndNotify().catch(() => undefined), 6 * 3600_000);
   }
+}).catch((err) => {
+  // Sem isso o programa fecharia calado se algo falhar ao abrir.
+  dialog.showErrorBox("Base Lyrics não abriu", String(err?.message || err));
+  app.exit(1);
 });
 
 app.on("window-all-closed", () => app.quit());

@@ -1,0 +1,55 @@
+# Gera o instalador do Base Lyrics (Windows e Mac) e publica no GitHub Releases.
+# Roda quando sai uma tag "v*" (ex.: v0.1.0) ou pelo botão "Run workflow".
+# A versão do programa vem de lyrics/package.json; a tag precisa bater com ela.
+name: Base Lyrics
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  instalador:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            alvo: --win nsis --x64
+          - os: macos-latest
+            alvo: --mac dmg zip --x64 --arm64
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            lyrics/package-lock.json
+      - name: Dependências
+        run: |
+          npm ci
+          cd lyrics && npm ci
+      - name: Testes do protocolo
+        run: node --test scripts/teste-lyrics.mjs
+      - name: Telas do programa
+        run: cd lyrics && npm run build
+      - name: Instalador
+        working-directory: lyrics
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Assinatura é opcional: sem esses segredos o instalador sai sem assinatura.
+          CSC_LINK: ${{ secrets.CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        shell: bash
+        run: |
+          if [ -z "$CSC_LINK" ]; then export CSC_IDENTITY_AUTO_DISCOVERY=false; unset CSC_LINK CSC_KEY_PASSWORD; fi
+          npx electron-builder ${{ matrix.alvo }} --publish always

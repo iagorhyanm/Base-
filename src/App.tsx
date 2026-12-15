@@ -40,6 +40,8 @@ const Checkin = lazy(() => import("./pages/checkin/Checkin"));
 const Projecao = lazy(() => import("./pages/telao/Projecao"));
 const Controle = lazy(() => import("./pages/telao/Controle"));
 const Slides = lazy(() => import("./pages/slides/Slides"));
+const LyricsCloud = lazy(() => import("./pages/lyrics/LyricsCloud"));
+const LyricsPainel = lazy(() => import("./pages/lyrics/LyricsRoutes"));
 const Carregando = () => <p className="px muted" style={{ padding: 40 }}>Carregando...</p>;
 
 const COM_BARRA = ["/", "/agenda", "/licao", "/perfil"];
@@ -72,7 +74,9 @@ export default function App() {
   const podeRoot = useCan("root");
   const podeCheckin = useCan("checkin");
   const podeTelao = useCan("telao");
-  const isControle = pathname === "/controle" || pathname === "/slides";
+  const isControle = pathname === "/controle" || pathname === "/slides" || pathname === "/lyrics" || pathname.startsWith("/lyrics/");
+  // Controle do Base Lyrics pela internet: entra com o PIN, sem precisar de conta.
+  const isLyricsRemote = /^\/r\/\d{4}$/.test(pathname);
   // Tablet e computador: menu lateral; computador largo: coluna da direita.
   const wide = useMedia("(min-width: 768px)");
   const desk = useMedia("(min-width: 1360px)");
@@ -80,7 +84,7 @@ export default function App() {
 
   useEffect(() => {
     // Telões não precisam de conta: só leem o que está no ar.
-    if (isTelao || (isRootTelao && !getIdentity())) startTelao();
+    if (isTelao || isLyricsRemote || (isRootTelao && !getIdentity())) startTelao();
     else init();
     // Abre a conexão uma vez só, ao carregar o app.
   }, []);
@@ -102,6 +106,13 @@ export default function App() {
     return (
       <Suspense fallback={null}>
         <Projecao />
+      </Suspense>
+    );
+  }
+  if (isLyricsRemote) {
+    return (
+      <Suspense fallback={null}>
+        <Routes><Route path="/r/:code" element={<LyricsCloud />} /></Routes>
       </Suspense>
     );
   }
@@ -187,7 +198,7 @@ export default function App() {
       <div className="app">
         {podeTelao ? (
           <Suspense fallback={<Carregando />}>
-            {pathname === "/slides" ? <Slides /> : <Controle />}
+            {pathname === "/slides" ? <Slides /> : pathname.startsWith("/lyrics") ? <LyricsPainel /> : <Controle />}
           </Suspense>
         ) : (
           <main className="px stack" style={{ minHeight: "100dvh", justifyContent: "center", alignItems: "center", textAlign: "center" }}>

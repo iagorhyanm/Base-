@@ -1,0 +1,37 @@
+/* Painel do Base Lyrics no app (celular). */
+.lp { gap: 14px; padding-bottom: calc(var(--nav-h) + 40px); }
+.lp > * { flex-shrink: 0; }
+.lp-k { font-size: 11px; font-weight: 800; letter-spacing: .08em; }
+.lp-live { display: flex; flex-direction: column; gap: 10px; border-radius: 28px; padding: 18px; color: #07110B; }
+.lp-room { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 10px 14px; border-radius: 18px; background: #07110B; color: var(--cream); text-decoration: none; }
+.lp-room span { display: flex; flex-direction: column; min-width: 0; }
+.lp-room small { color: var(--muted); font-size: 12px; }
+.lp-tile { display: flex; flex-direction: column; gap: 6px; padding: 16px; min-height: 132px; border-radius: 26px; color: #07110B; text-decoration: none; justify-content: flex-end; }
+.lp-tile b { font-size: 17px; line-height: 1.15; }
+.lp-tile small { font-size: 12px; opacity: .75; }
+.lp-tile.sky { background: var(--sky); }
+.lp-tile.cream { background: var(--cream); }
+.lp-tile.violet { background: var(--violet); }
+.lp-tile.coral { background: var(--coral); }
+.lp-row { display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 10px 12px; border-radius: 20px; background: var(--surface); border: 1px solid var(--border); color: var(--text); text-decoration: none; text-align: left; width: 100%; }
+.lp-badge { width: 40px; height: 40px; border-radius: 13px; display: grid; place-items: center; color: #07110B; font-weight: 800; flex-shrink: 0; }
+.lp-row-t { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.lp-row-t b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lp-row-t small { color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lp-seg { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; border-radius: 999px; background: var(--surface); border: 1px solid var(--border); }
+.lp-seg button { min-height: 40px; border-radius: 999px; border: 0; background: transparent; font-weight: 700; white-space: nowrap; }
+.lp-seg button.on { background: var(--cream); color: #07110B; }
+.lp-screen { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; padding: 12px; border-radius: 18px; background: var(--surface); border: 1px solid var(--border); }
+.lp-screen select { border: 0; border-radius: 8px; color: #07110B; font-size: 11px; font-weight: 800; padding: 4px 6px; }
+.lp-screen span { white-space: pre-line; font-weight: 600; font-size: 14px; }
+.lp-card { background: var(--surface); border: 1px solid var(--border); border-radius: 22px; padding: 14px; }
+.lp-kinds { display: flex; flex-wrap: wrap; gap: 8px; }
+.lp-kind { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface); font-weight: 700; white-space: nowrap; }
+.lp-kind span { width: 10px; height: 10px; border-radius: 4px; }
+.lp-order { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; touch-action: pan-y; }
+.lp-order li { display: flex; align-items: center; gap: 10px; min-height: 60px; padding: 8px 8px 8px 4px; border-radius: 20px; background: var(--surface); border: 1px solid var(--border); position: relative; }
+.lp-order li.dragging { z-index: 2; box-shadow: 0 12px 32px rgba(0, 0, 0, .45); border-color: var(--lime); }
+.lp-order li.target { border-color: var(--lime); border-style: dashed; }
+.lp-grip { width: 44px; height: 44px; border: 0; background: transparent; color: var(--muted); display: grid; place-items: center; touch-action: none; cursor: grab; flex-shrink: 0; }
+.lp-n { width: 28px; height: 28px; border-radius: 9px; display: grid; place-items: center; color: #07110B; font-weight: 800; font-size: 13px; flex-shrink: 0; }
+.lp-x { width: 44px; height: 44px; border: 0; background: transparent; color: var(--muted); display: grid; place-items: center; flex-shrink: 0; }
