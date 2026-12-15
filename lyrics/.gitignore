@@ -1,0 +1,5 @@
+node_modules
+shared/
+app/
+release/
+.lyrics-data/

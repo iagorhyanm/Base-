@@ -1,0 +1,46 @@
+{
+  "name": "base-lyrics",
+  "productName": "Base Lyrics",
+  "version": "0.1.0",
+  "description": "Projeção da Base Jovem: letras, slides, Base Root, envelope e check-in no telão.",
+  "author": "Base Jovem · Comunidade 21",
+  "license": "UNLICENSED",
+  "private": true,
+  "type": "module",
+  "main": "main/main.js",
+  "scripts": {
+    "prepare-shared": "node scripts/prepare-shared.mjs",
+    "renderer": "cd .. && npx vite build --config vite.lyrics.config.ts",
+    "build": "npm run prepare-shared && npm run renderer",
+    "start": "npm run build && electron .",
+    "dev:engine": "npm run prepare-shared && node engine/dev.js",
+    "test": "npm run prepare-shared && node --test test/*.test.js",
+    "dist": "npm run build && electron-builder",
+    "dist:win": "npm run build && electron-builder --win nsis",
+    "dist:mac": "npm run build && electron-builder --mac dmg zip",
+    "postinstall": "electron-builder install-app-deps"
+  },
+  "dependencies": {
+    "better-sqlite3": "^11.10.0",
+    "electron-updater": "^6.6.2",
+    "qrcode": "^1.5.4",
+    "ws": "^8.18.2",
+    "zod": "^3.24.1"
+  },
+  "devDependencies": {
+    "electron": "^35.7.5",
+    "electron-builder": "^26.0.12"
+  },
+  "build": {
+    "appId": "com.bylab21.baselyrics",
+    "productName": "Base Lyrics",
+    "directories": { "output": "release", "buildResources": "build" },
+    "files": ["main/**", "engine/**", "shared/**", "app/**", "package.json", "!engine/dev.js"],
+    "asarUnpack": ["**/*.node"],
+    "publish": [{ "provider": "github", "owner": "iagorhyanm", "repo": "base-", "releaseType": "release" }],
+    "win": { "target": ["nsis"], "artifactName": "BaseLyrics-Setup-${version}.${ext}" },
+    "nsis": { "oneClick": false, "allowToChangeInstallationDirectory": true, "perMachine": false, "shortcutName": "Base Lyrics" },
+    "mac": { "target": ["dmg", "zip"], "category": "public.app-category.productivity", "artifactName": "BaseLyrics-${version}-${arch}.${ext}" },
+    "linux": { "target": ["AppImage"], "category": "AudioVideo" }
+  }
+}

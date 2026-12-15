@@ -40,7 +40,12 @@ interface ScreenView {
 export const SOURCE_LABEL: Record<PresentationView["source"], string> = { base: "BASE", canva: "CANVA", pptx: "PPT", pdf: "PDF" };
 
 const KEY = "base21:telao-chave";
+/** Dentro do Base Lyrics (programa do notebook): a chave vem no endereço e não há HUD nem pareamento. */
+const PARAMS = new URLSearchParams(location.search);
+export const EMBED = PARAMS.get("embed") === "1";
 function screenKey() {
+  const fromUrl = PARAMS.get("key");
+  if (fromUrl && fromUrl.length >= 20) return fromUrl;
   let k = localStorage.getItem(KEY);
   if (!k) {
     k = crypto.randomUUID().replace(/-/g, "") + crypto.randomUUID().replace(/-/g, "");
@@ -143,7 +148,7 @@ export default function Projecao() {
     document.title = "Telão · Base";
   }, []);
 
-  const paired = !!view?.state.controllerName;
+  const paired = !!view?.state.controllerName || EMBED;
   const st = view?.state;
   // A troca de conteúdo anima quando muda o modo ou o item escolhido.
   const swapKey = st ? `${st.mode}:${st.refId ?? ""}` : "carregando";
@@ -169,13 +174,13 @@ export default function Projecao() {
         <span>projeção pausada</span>
       </div>
 
-      {view && paired && (
+      {view && paired && !EMBED && (
         <div className="proj-hud" aria-hidden={!active}>
           <span>{view.name} · código <b>{view.code}</b>{view.state.controllerName ? ` · controlado por ${view.state.controllerName}` : ""}</span>
           <TelaCheia />
         </div>
       )}
-      {view && !paired && (
+      {view && !paired && !EMBED && (
         <div className="proj-hud" aria-hidden={!active}>
           <span />
           <TelaCheia />
