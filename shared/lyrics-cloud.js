@@ -50,6 +50,24 @@ export function createCloud({ apiUrl, secrets, onTopics, onStatus, log = () => {
     return { type: res.headers.get("content-type") || "image/jpeg", bytes: new Uint8Array(await res.arrayBuffer()) };
   }
 
+  /**
+   * Sobe um arquivo grande (vídeo de até 50 MB) em pedaços de 4 MB.
+   * Devolve o endereço curto (/api/files/<id>).
+   */
+  async function upload(bytes, mime) {
+    if (!api || !device) throw new Error("Entre na conta da liderança.");
+    const auth = { "x-device-id": device.id, "x-device-key": device.token };
+    const start = await fetch(`${api}/api/files/big`, { method: "POST", headers: { "content-type": "application/json", ...auth }, body: JSON.stringify({ mime, size: bytes.length }) });
+    const j = await start.json().catch(() => ({}));
+    if (!start.ok) throw new Error(j.error || `Erro ${start.status}`);
+    const { id, chunk } = j.result;
+    for (let n = 0, off = 0; off < bytes.length; n++, off += chunk) {
+      const r = await fetch(`${api}/api/files/big/${id}/${n}`, { method: "PUT", headers: { "content-type": "application/octet-stream", ...auth }, body: bytes.subarray(off, off + chunk) });
+      if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || `Erro ${r.status}`);
+    }
+    return `/api/files/${id}`;
+  }
+
   /** Tempo real: avisa os tópicos que mudaram (songs, screens, root_games...). */
   async function stream() {
     let after = 0;
@@ -113,6 +131,7 @@ export function createCloud({ apiUrl, secrets, onTopics, onStatus, log = () => {
     },
     rpc,
     download,
+    upload,
     async login(email, password) {
       const r = await rpc("login", { email, password }, { auth: false });
       if (!r.me.perms.includes("telao")) throw Object.assign(new Error("Sua conta não tem a tag para comandar o telão (peça para a Diretoria)."), { status: 403 });

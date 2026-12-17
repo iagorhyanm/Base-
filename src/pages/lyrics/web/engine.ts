@@ -38,6 +38,12 @@ async function prepareDeck(p: { slides: string[] }) {
   return p.slides.map((s) => (/^(data:|https?:)/.test(s) ? s : `${API}${s}`));
 }
 
+/** Vídeo do fundo: no navegador toca direto da nuvem (o navegador guarda no cache). */
+async function prepareVideo(url: string) {
+  if (url.startsWith("local:")) throw new Error("Esse vídeo está só no programa do computador.");
+  return `${API}${url}`;
+}
+
 export async function createWebEngine(nickname: string): Promise<WebEngine> {
   const ident = getIdentity();
   if (!API || !ident) throw new Error("Entre na sua conta do app para usar o Base Lyrics no navegador.");
@@ -50,6 +56,7 @@ export async function createWebEngine(nickname: string): Promise<WebEngine> {
     secrets: { get: (k: string) => (k === "device" ? device : null), set: () => undefined },
     screenKey: screenKey(),
     prepareDeck,
+    prepareVideo,
     lanUrl: null,
     platform: "web",
     allowLogin: false,

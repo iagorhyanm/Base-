@@ -1691,11 +1691,27 @@ export function createCore(store, opts) {
       return { id: s.id, code: s.data.code, name: s.data.name };
     },
 
-    /** Celular: entra na sala pelo código + PIN (no máximo 5 tentativas por minuto). Liderança com a tag telao entra sem PIN. */
-    async lyricsJoin(ctx, { code, pin }) {
+    /** Celular: o que aparece ao ler o QR (antes de conectar). Nada de PIN aqui. */
+    async lyricsRoomInfo(ctx, { code }) {
+      const s = await lyricsRoomByCode(code);
+      const cargo = ctx.device ? cargoOf(ctx.device, await allTags()) : null;
+      return {
+        name: s.data.name,
+        code: s.data.code,
+        online: lyricsOnline(s),
+        account: ctx.device ? { name: ctx.device.nickname, cargo, operador: cargo !== "jovem" || can(ctx, "telao") } : null,
+      };
+    },
+
+    /**
+     * Celular: entra na sala. Com a conta da liderança (Diretor, Coordenador, Professor) = operador, sem PIN.
+     * Sem conta: nome + PIN (no máximo 5 tentativas por minuto).
+     */
+    async lyricsJoin(ctx, { code, pin, name }) {
       const s = await lyricsRoomByCode(code);
       let role = null;
-      if (!pin && ctx.device && can(ctx, "telao")) role = "operador";
+      if (!pin && ctx.device && (can(ctx, "telao") || cargoOf(ctx.device, await allTags()) !== "jovem")) role = "operador";
+      else if (!pin) fail(403, "Sua conta não é da liderança. Entre com o PIN que aparece no computador.");
       else {
         const tries = (await store.findDocs("lyrics_tries", { ref: s.id, order: "desc", limit: 10 })).filter((t) => now() - t.created < 60_000);
         if (tries.length >= 5) fail(429, "Muitas tentativas. Espere um minuto.");
@@ -1708,8 +1724,9 @@ export function createCore(store, opts) {
         }
       }
       const token = crypto.randomUUID().replace(/-/g, "") + crypto.randomUUID().replace(/-/g, "");
-      await insert("lyrics_ctrl", ctx.device?.id ?? "", s.id, { role, name: ctx.device?.nickname ?? "", exp: now() + CTRL_TTL_MS }, `lyrics_ctrl:${await opts.sha256(token)}`);
-      return { screenId: s.id, token, role, name: s.data.name };
+      const who = (role === "operador" && !pin ? ctx.device?.nickname : clip(name ?? "", 30).trim()) || ctx.device?.nickname || "";
+      await insert("lyrics_ctrl", ctx.device?.id ?? "", s.id, { role, name: who, exp: now() + CTRL_TTL_MS }, `lyrics_ctrl:${await opts.sha256(token)}`);
+      return { screenId: s.id, token, role, name: s.data.name, who, account: !pin && !!ctx.device };
     },
 
     /** Celular: o que está no telão agora (espelho do programa). */

@@ -17,6 +17,31 @@ export interface Conn {
   send: (cmd: Command) => Promise<Ack>;
   action: <T = unknown>(name: string, args?: Record<string, unknown>) => Promise<T>;
   login: (pin: string, name: string) => void;
+  /** "+ vídeo" do fundo (só no operador). */
+  uploadVideo?: (file: File, progress: (p: number) => void) => Promise<void>;
+}
+
+/** No programa: o arquivo vai para o servidor local, que guarda no disco e sobe para a nuvem. */
+function uploadLocal(file: File, progress: (p: number) => void) {
+  const k = new URLSearchParams(location.search).get("k") ?? "";
+  return new Promise<void>((resolve, reject) => {
+    const x = new XMLHttpRequest();
+    x.open("POST", `/video?k=${encodeURIComponent(k)}`);
+    x.setRequestHeader("content-type", file.type);
+    x.upload.onprogress = (e) => e.lengthComputable && progress(e.loaded / e.total);
+    x.onload = () => {
+      let j: { error?: string } = {};
+      try {
+        j = JSON.parse(x.responseText);
+      } catch {
+        /* resposta vazia */
+      }
+      if (x.status === 200) resolve();
+      else reject(new Error(j.error || "Não deu para guardar o vídeo."));
+    };
+    x.onerror = () => reject(new Error("Sem conexão com o programa."));
+    x.send(file);
+  });
 }
 
 const TOKEN_KEY = "baselyrics:token";
@@ -122,5 +147,6 @@ export function useConn(kind: "local" | "phone"): Conn {
       return r.result as T;
     },
     login: (pin, name) => ws.current?.send(JSON.stringify({ type: "hello", pin, name })),
+    uploadVideo: kind === "local" ? uploadLocal : undefined,
   };
 }

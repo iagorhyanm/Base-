@@ -141,3 +141,20 @@ test("formato de música e da ordem", () => {
   assert.equal(orderSchema.safeParse({ date: "2026-12-19", title: "Classe", items: [{ id: "a", kind: "musica", title: "M" }] }).success, true);
   assert.equal(orderSchema.safeParse({ date: "amanhã", title: "Classe", items: [] }).success, false);
 });
+
+test("fundo: vídeo gerado, vídeo da liderança e escurecer", () => {
+  const s0 = freshLiveState();
+  assert.equal(s0.dim, 40);
+  assert.equal(reduce(s0, { type: "screen.bg", id: "ondas" }, lib).state.bg, "ondas");
+  assert.match(reduce(s0, { type: "screen.bg", id: "video" }, lib).error, /vídeo/);
+  assert.equal(reduce(s0, { type: "screen.bg", id: "lime" }, lib).error, "Fundo inválido.");
+  const v = reduce(s0, { type: "screen.video", url: "/api/files/abcdefghij12345" }, lib).state;
+  assert.equal(v.bg, "video");
+  assert.equal(v.videoUrl, "/api/files/abcdefghij12345");
+  assert.equal(reduce(v, { type: "screen.dim", level: 80 }, lib).state.dim, 80);
+  assert.equal(parseCommand({ type: "screen.dim", level: 50 }).ok, false);
+  assert.equal(parseCommand({ type: "screen.video", url: "https://x.com/a.mp4" }).ok, false);
+  assert.equal(parseCommand({ type: "screen.video", url: "local:abcdefghij12345.webm" }).ok, true);
+  assert.equal(canRun("lider", "screen.dim"), false);
+  assert.equal(canRun("lider", "root.end"), true);
+});

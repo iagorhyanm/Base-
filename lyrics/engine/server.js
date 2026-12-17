@@ -4,18 +4,19 @@
  *   /operador  janela do operador (só no notebook, com a chave local)
  *   /telao     janela do telão (só no notebook, com a chave local)
  *   /r         controle remoto para o celular no Wi-Fi da igreja (entra com PIN)
- *   /media/... imagens dos slides baixadas da nuvem
+ *   /media/... imagens dos slides e vídeos do fundo (com Range)
+ *   /video     POST: "+ vídeo" do operador (só no notebook, com a chave local)
  *   /ws        tempo real (WebSocket)
  *
  * Celular: no máximo 5 tentativas de PIN por minuto (por endereço).
  */
 import { createServer } from "node:http";
-import { readFileSync, existsSync, statSync } from "node:fs";
+import { readFileSync, existsSync, statSync, createReadStream } from "node:fs";
 import { join, extname, normalize } from "node:path";
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import { WebSocketServer } from "ws";
 
-const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp", ".woff2": "font/woff2", ".json": "application/json", ".ico": "image/x-icon" };
+const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp", ".woff2": "font/woff2", ".json": "application/json", ".ico": "image/x-icon", ".mp4": "video/mp4", ".webm": "video/webm" };
 const PAGES = { "/operador": "operador.html", "/telao": "telao.html", "/r": "remote.html", "/r/": "remote.html" };
 
 export function startLocalServer({ engine, rendererDir, port = 3021, host = "0.0.0.0", log = console.log }) {
@@ -39,8 +40,50 @@ export function startLocalServer({ engine, rendererDir, port = 3021, host = "0.0
     if (path.startsWith("/media/")) {
       const f = engine.mediaPath(decodeURIComponent(path.slice(7)));
       if (!f) return notFound(res);
-      res.writeHead(200, { "content-type": TYPES[extname(f)] ?? "application/octet-stream", "cache-control": "public, max-age=86400" });
-      return res.end(readFileSync(f));
+      const size = statSync(f).size;
+      const type = TYPES[extname(f)] ?? "application/octet-stream";
+      const m = /^bytes=(\d*)-(\d*)$/.exec(String(req.headers.range ?? ""));
+      if (m && (m[1] || m[2])) {
+        const start = m[1] ? Number(m[1]) : Math.max(0, size - Number(m[2]));
+        const end = m[1] && m[2] ? Math.min(size - 1, Number(m[2])) : size - 1;
+        if (start > end) {
+          res.writeHead(416, { "content-range": `bytes */${size}` });
+          return res.end();
+        }
+        res.writeHead(206, { "content-type": type, "content-length": end - start + 1, "content-range": `bytes ${start}-${end}/${size}`, "accept-ranges": "bytes" });
+        return createReadStream(f, { start, end }).pipe(res);
+      }
+      res.writeHead(200, { "content-type": type, "content-length": size, "accept-ranges": "bytes", "cache-control": "public, max-age=86400" });
+      return createReadStream(f).pipe(res);
+    }
+    if (path === "/video" && req.method === "POST") {
+      const ip = req.socket.remoteAddress ?? "";
+      const local = ip === "127.0.0.1" || ip === "::1" || ip === "::ffff:127.0.0.1";
+      const mime = String(req.headers["content-type"] ?? "");
+      const json = (code, body) => {
+        res.writeHead(code, { "content-type": "application/json" });
+        res.end(JSON.stringify(body));
+      };
+      if (!local || !sameKey(url.searchParams.get("k"))) return json(403, { error: "Só no notebook." });
+      if (!/^video\/(mp4|webm)$/.test(mime)) return json(400, { error: "Só vídeo MP4 ou WebM." });
+      const parts = [];
+      let size = 0;
+      req.on("data", (c) => {
+        size += c.length;
+        if (size > 50 * 1024 * 1024) {
+          json(413, { error: "Vídeo grande demais (até 50 MB)." });
+          req.destroy();
+        } else parts.push(c);
+      });
+      req.on("end", async () => {
+        if (res.writableEnded) return;
+        try {
+          json(200, await engine.importVideo(Buffer.concat(parts), mime));
+        } catch (e) {
+          json(500, { error: e.message });
+        }
+      });
+      return;
     }
     if (path === "/health") {
       res.writeHead(200, { "content-type": "application/json" });

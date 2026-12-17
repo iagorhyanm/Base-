@@ -16,7 +16,9 @@
  *   POST /api/rpc/:op        operações do núcleo (shared/core.js)
  *   GET  /api/stream?after=N tempo real (Server-Sent Events)
  *   POST /api/files          envia uma imagem (corpo = bytes da imagem)
- *   GET  /api/files/:id      mostra a imagem
+ *   GET  /api/files/:id      mostra a imagem (ou o vídeo, com Range)
+ *   POST /api/files/big      começa um arquivo grande { mime, size } -> { id, chunk }
+ *   PUT  /api/files/big/:id/:n  um pedaço de 4 MB
  *   /api/canva/*             importar design do Canva pelo link (server/canva.js)
  */
 import { createServer } from "node:http";
@@ -107,7 +109,7 @@ function cors(req, res) {
     res.setHeader("Access-Control-Allow-Origin", origin);
     res.setHeader("Vary", "Origin");
     res.setHeader("Access-Control-Allow-Headers", "content-type, x-device-id, x-device-key");
-    res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+    res.setHeader("Access-Control-Allow-Methods", "GET, POST, PUT, OPTIONS");
     res.setHeader("Access-Control-Max-Age", "86400");
   }
 }
@@ -165,6 +167,44 @@ function push(s, ch) {
   s.res.write(`data: ${JSON.stringify({ version: ch.version, topics: ch.topics, now: Date.now() })}\n\n`);
 }
 
+// ---------------------------------------------------------------- arquivos grandes
+
+const CHUNK = 4_000_000;
+const BIG_TYPES = { "video/mp4": 50 * 1024 * 1024, "video/webm": 50 * 1024 * 1024, "image/jpeg": 10 * 1024 * 1024, "image/png": 10 * 1024 * 1024, "image/webp": 10 * 1024 * 1024, "image/gif": 10 * 1024 * 1024 };
+
+/** Manda um arquivo em pedaços, com suporte a Range (o vídeo pula e repete sem baixar tudo de novo). */
+async function sendChunked(req, res, id, f) {
+  let start = 0;
+  let end = f.size - 1;
+  const range = /^bytes=(\d*)-(\d*)$/.exec(String(req.headers.range || ""));
+  if (range && (range[1] || range[2])) {
+    if (range[1]) {
+      start = Number(range[1]);
+      if (range[2]) end = Math.min(end, Number(range[2]));
+    } else start = Math.max(0, f.size - Number(range[2]));
+    if (start > end || start >= f.size) {
+      res.writeHead(416, { "content-range": `bytes */${f.size}` });
+      return res.end();
+    }
+  }
+  res.writeHead(range ? 206 : 200, {
+    "content-type": f.mime,
+    "content-length": end - start + 1,
+    "accept-ranges": "bytes",
+    "cache-control": "public, max-age=31536000, immutable",
+    ...(range ? { "content-range": `bytes ${start}-${end}/${f.size}` } : {}),
+  });
+  if (req.method === "HEAD") return res.end();
+  for (let n = Math.floor(start / CHUNK); n <= Math.floor(end / CHUNK); n++) {
+    const body = await store.getChunk(id, n);
+    if (!body) break;
+    const from = n === Math.floor(start / CHUNK) ? start - n * CHUNK : 0;
+    const to = n === Math.floor(end / CHUNK) ? end - n * CHUNK + 1 : body.length;
+    if (!res.write(body.subarray(from, to))) await new Promise((r) => res.once("drain", r));
+  }
+  res.end();
+}
+
 // ---------------------------------------------------------------- rotas
 
 const server = createServer(async (req, res) => {
@@ -220,11 +260,41 @@ const server = createServer(async (req, res) => {
       return send(res, 200, { result: { url: `/api/files/${id}` }, now: Date.now() });
     }
 
+    if (req.method === "POST" && path === "/files/big") {
+      const ctx = await context(req);
+      if (!ctx.device) return send(res, 401, { error: "Aparelho não identificado." });
+      const { mime, size } = JSON.parse((await readBody(req, 2000)).toString("utf8") || "{}");
+      const max = BIG_TYPES[mime];
+      if (!max) return send(res, 400, { error: "Só vídeo MP4/WebM ou imagem JPG, PNG, WebP e GIF." });
+      if (!(Number.isInteger(size) && size > 0)) return send(res, 400, { error: "Arquivo vazio." });
+      if (size > max) return send(res, 413, { error: `Arquivo grande demais (até ${max / 1024 / 1024} MB).` });
+      const id = newId();
+      await store.startBigFile({ id, device: ctx.device.id, mime, size, chunks: Math.ceil(size / CHUNK), created: Date.now() });
+      return send(res, 200, { result: { id, chunk: CHUNK, url: `/api/files/${id}` }, now: Date.now() });
+    }
+
+    const big = /^\/files\/big\/([a-z0-9]{15})\/(\d{1,3})$/.exec(path);
+    if (req.method === "PUT" && big) {
+      const ctx = await context(req);
+      const f = await store.getFile(big[1]);
+      if (!f || !f.chunks || !ctx.device || f.device !== ctx.device.id) return send(res, 404, { error: "Arquivo não encontrado." });
+      const n = Number(big[2]);
+      const want = n === f.chunks - 1 ? f.size - n * CHUNK : CHUNK;
+      if (n >= f.chunks) return send(res, 400, { error: "Pedaço inválido." });
+      const body = await readBody(req, CHUNK);
+      if (body.length !== want) return send(res, 400, { error: "Pedaço com tamanho errado." });
+      await store.putChunk(big[1], n, body);
+      return send(res, 200, { result: true, now: Date.now() });
+    }
+
     if (req.method === "GET" && path.startsWith("/files/")) {
       const f = await store.getFile(path.slice(7));
       if (!f) return send(res, 404, { error: "Não encontrado." });
-      res.writeHead(200, { "content-type": f.mime, "cache-control": "public, max-age=31536000, immutable" });
-      return res.end(f.body);
+      if (!f.chunks) {
+        res.writeHead(200, { "content-type": f.mime, "cache-control": "public, max-age=31536000, immutable" });
+        return res.end(f.body);
+      }
+      return sendChunked(req, res, path.slice(7), f);
     }
 
     if (path.startsWith("/canva/") && (await canva(req, res, path, url))) return;

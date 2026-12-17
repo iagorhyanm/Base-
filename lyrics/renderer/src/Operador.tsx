@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Calendar, Check, ChevronLeft, ChevronRight, Cloud, CloudOff, Monitor, Music, Plus, Search, Settings, Smartphone, X } from "lucide-react";
 // @ts-expect-error módulo JS compartilhado
-import { BACKGROUNDS, keyToCommand, partColor, splitLyrics, joinLyrics, nextRootPhase, rootActionLabel } from "../../../shared/lyrics.js";
+import { keyToCommand, partColor, splitLyrics, joinLyrics, nextRootPhase, rootActionLabel } from "../../../shared/lyrics.js";
+import { FundoPicker } from "../../../src/pages/lyrics/Fundo";
 import type { Conn } from "./conn";
 import type { Command, Deck, OrderItem, Quiz, Snapshot, Song } from "./types";
 import { TelaoView } from "./TelaoView";
@@ -25,6 +26,10 @@ const ago = (t: number | null) => {
   if (m < 60) return `há ${m} min`;
   const d = new Date(t);
   return `${["dom", "seg", "ter", "qua", "qui", "sex", "sáb"][d.getDay()]}, ${String(d.getHours()).padStart(2, "0")}h${String(d.getMinutes()).padStart(2, "0")}`;
+};
+const twoInitials = (name: string) => {
+  const p = name.trim().split(/\s+/);
+  return ((p[0]?.[0] ?? "") + (p.length > 1 ? p[p.length - 1][0] : p[0]?.[1] ?? "")).toUpperCase();
 };
 const initials = (t: string) => (t.replace(/[[\]]/g, "").trim()[0] ?? "?").toUpperCase();
 
@@ -135,6 +140,12 @@ export function Operador({ conn }: { conn: Conn }) {
           </select>
         </label>
         <div className="op-sp" />
+        {status.loggedIn && status.account && (
+          <span className="op-pill op-acc" title="Músicas, ordem do sábado, slides e quizzes desta conta">
+            <span className="op-av">{twoInitials(status.account)}</span>
+            Conta de {status.account.split(" ")[0]}
+          </span>
+        )}
         <button type="button" className={`op-pill ${status.online && status.loggedIn ? "" : "warn"}`} onClick={() => setModal(status.loggedIn ? "settings" : "login")}>
           {status.loggedIn ? (status.online ? <Cloud size={15} /> : <CloudOff size={15} />) : <CloudOff size={15} />}
           <span className={`op-dot ${status.online && status.loggedIn ? "on" : "off"}`} />
@@ -229,7 +240,7 @@ export function Operador({ conn }: { conn: Conn }) {
         <div className="op-preview">
           <TelaoView snap={snap} />
         </div>
-        {state.kind === "root" ? <RootControls snap={snap} send={send} quiz={lib.quizzes[sel.root ?? ""] ?? null} /> : <TextControls snap={snap} send={send} />}
+        {state.kind === "root" ? <RootControls snap={snap} send={send} quiz={lib.quizzes[sel.root ?? ""] ?? null} /> : <TextControls snap={snap} send={send} conn={conn} />}
         <div className="op-sp" />
         <QrCard status={status} />
       </aside>
@@ -480,7 +491,7 @@ function AoVivoCenter({ snap, send, item }: { snap: Snapshot; send: (c: Command)
 
 // ---------------------------------------------------------------- direita: controles
 
-function TextControls({ snap, send }: { snap: Snapshot; send: (c: Command) => Promise<boolean> }) {
+function TextControls({ snap, send, conn }: { snap: Snapshot; send: (c: Command) => Promise<boolean>; conn: Conn }) {
   const { state, lib } = snap;
   const song = state.songId ? lib.songs[state.songId] : null;
   const next = state.kind === "lyrics" ? song?.parts[state.index + 1] : null;
@@ -510,15 +521,16 @@ function TextControls({ snap, send }: { snap: Snapshot; send: (c: Command) => Pr
         ))}
       </div>
       <div className="op-card">
-        <div className="op-row between">
-          <b>Fundo</b>
-          <small className="op-muted">Transição: fade</small>
-        </div>
-        <div className="op-bgs">
-          {(BACKGROUNDS as { id: string; name: string; css: string }[]).map((b) => (
-            <button key={b.id} type="button" className={`op-bg ${state.bg === b.id ? "on" : ""}`} style={{ background: b.css }} aria-label={b.name} aria-pressed={state.bg === b.id} onClick={() => send({ type: "screen.bg", id: b.id })} />
-          ))}
-        </div>
+        <FundoPicker
+          bg={state.bg}
+          dim={state.dim ?? 40}
+          hasVideo={!!state.videoUrl}
+          videoThumb={snap.status.videoSrc}
+          onBg={(id) => send({ type: "screen.bg", id })}
+          onDim={(level) => send({ type: "screen.dim", level })}
+          onUpload={conn.uploadVideo}
+          compact
+        />
         <div className="op-row between">
           <b>Tamanho da letra</b>
           <div className="op-row">
@@ -582,17 +594,19 @@ function QrCard({ status }: { status: Snapshot["status"] }) {
   return (
     <div className="op-qr">
       {img ? <img src={img} alt="QR para controlar pelo celular" /> : <span className="op-qr-off"><Smartphone size={28} /></span>}
-      <div>
+      <div className="op-qr-t">
         <b>Controle pelo celular</b>
-        <small>{!url ? "Precisa de internet e da sala na nuvem." : cloud ? (status.lanUrl ? "Pela internet ou no Wi-Fi da igreja ·" : "Pela internet ·") : "Só no Wi-Fi da igreja ·"}</small>
+        <small>{!url ? "Precisa de internet e da sala na nuvem." : "Escaneie com o app da Base. Sem conta? Use o PIN (só aparece aqui, não no telão)."}</small>
         {url && <small className="op-url">{url.replace(/^https?:\/\//, "")}</small>}
-        <small>
-          PIN operador <b>{status.pins.op}</b> · líder <b>{status.pins.leader}</b>
-        </small>
+      </div>
+      <div className="op-pin" aria-label={`PIN ${status.pins.leader}`}>
+        <small>PIN</small>
+        <b>{status.pins.leader}</b>
       </div>
     </div>
   );
 }
+
 
 // ---------------------------------------------------------------- telão (monitor)
 
@@ -739,7 +753,7 @@ function SettingsModal({ conn, snap, onClose, onLogin }: { conn: Conn; snap: Sna
         </div>
         <div className="op-card">
           <b>PINs do controle pelo celular</b>
-          <p className="op-muted">Operador: tudo. Líder: só passar telas e soltar quiz e enquete.</p>
+          <p className="op-muted">Mudam sozinhos a cada encontro. Quem entra com a conta da liderança pelo QR não precisa de PIN. PIN do líder (o do cartão): passar telas e soltar o quiz. PIN do operador: tudo, para usar no Wi-Fi da igreja quando a internet cair.</p>
           <p className="op-pins">
             Operador <b>{status.pins.op}</b> · Líder <b>{status.pins.leader}</b>
           </p>

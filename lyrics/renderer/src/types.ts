@@ -15,11 +15,13 @@ export interface Status {
   platform?: "desktop" | "web";
   cloudUrl: string | null;
   lastError: string;
-  pins: { op: string; leader: string };
+  pins: { op: string; leader: string; day?: string };
   screenKey: string;
   appUrl: string | null;
   qrLan: string | null;
   qrCloud: string | null;
+  videoSrc?: string | null;
+  videoLoading?: boolean;
 }
 
 export interface Snapshot {

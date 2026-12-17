@@ -140,6 +140,43 @@ export async function uploadImage(dataUrl: string): Promise<string> {
   return API_URL + json.result.url;
 }
 
+/**
+ * Envia um arquivo grande (vídeo de fundo até 50 MB, fundo do quiz até 10 MB) em pedaços de 4 MB.
+ * Devolve o endereço curto (/api/files/<id>). `onProgress` recebe de 0 a 1.
+ */
+export async function uploadBig(file: Blob, onProgress?: (p: number) => void): Promise<string> {
+  if (MODE === "demo") {
+    onProgress?.(1);
+    return URL.createObjectURL(file);
+  }
+  const ident = getIdentity()!;
+  const auth = { "x-device-id": ident.id, "x-device-key": ident.token };
+  const fail = async (res: Response) => {
+    const j = await res.json().catch(() => ({}));
+    throw new CallError(res.status, j.error || "Não deu para enviar o arquivo.");
+  };
+  let res: Response;
+  try {
+    res = await fetch(`${API_URL}/api/files/big`, { method: "POST", headers: { "content-type": "application/json", ...auth }, body: JSON.stringify({ mime: file.type, size: file.size }) });
+  } catch {
+    throw new CallError(0, "Sem internet. Tente de novo.");
+  }
+  if (!res.ok) await fail(res);
+  const { id, chunk, url } = (await res.json()).result as { id: string; chunk: number; url: string };
+  const total = Math.ceil(file.size / chunk);
+  for (let n = 0; n < total; n++) {
+    const body = file.slice(n * chunk, (n + 1) * chunk);
+    let r: Response | null = null;
+    for (let tries = 0; tries < 3 && !r?.ok; tries++) {
+      r = await fetch(`${API_URL}/api/files/big/${id}/${n}`, { method: "PUT", headers: { "content-type": "application/octet-stream", ...auth }, body }).catch(() => null);
+      if (r && r.status >= 400 && r.status < 500) await fail(r);
+    }
+    if (!r?.ok) throw new CallError(0, "A internet caiu no meio do envio. Tente de novo.");
+    onProgress?.((n + 1) / total);
+  }
+  return url;
+}
+
 /** Endereço completo de uma imagem guardada (relativa ao servidor). */
 export const fileUrl = (u?: string) => (!u ? undefined : u.startsWith("/api/") ? `${API_URL}${u}` : u);
 

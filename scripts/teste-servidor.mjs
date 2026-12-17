@@ -29,6 +29,7 @@ function device(nickname, phone = "11999990000") {
   const d = {
     nickname, email, call,
     get id() { return id; },
+    get headers() { return { "x-device-id": id, "x-device-key": token }; },
     async register() {
       const r = await call("signup", { name: nickname, email, password: SENHA, phone, city: "Marabá", bairro: "Centro", religion: "adventista" });
       id = r.me.id; token = r.token;
@@ -346,5 +347,27 @@ ok(agenda.events.length === 1 && agenda.events[0].data.href === "/sabado", "limp
   await coord.call("songDelete", { id: offId });
   await coord.call("songDelete", { id: song.id });
   await coord.call("lyricsOrderDelete", { id: order.id });
+}
+
+// arquivo grande em pedaços (vídeo de fundo do Base Lyrics)
+{
+  const size = 9_000_123;
+  const bytes = new Uint8Array(size);
+  for (let i = 0; i < size; i++) bytes[i] = (i * 7) & 255;
+  const st = await fetch(`${API}/api/files/big`, { method: "POST", headers: { "content-type": "application/json", ...coord.headers }, body: JSON.stringify({ mime: "video/mp4", size }) }).then((r) => r.json());
+  const { id, chunk } = st.result;
+  for (let n = 0, off = 0; off < size; n++, off += chunk) {
+    const r = await fetch(`${API}/api/files/big/${id}/${n}`, { method: "PUT", headers: { "content-type": "application/octet-stream", ...coord.headers }, body: bytes.subarray(off, off + chunk) });
+    if (!r.ok) throw new Error("pedaço " + n + ": " + r.status);
+  }
+  const all = new Uint8Array(await (await fetch(`${API}/api/files/${id}`)).arrayBuffer());
+  ok(all.length === size && all[size - 1] === bytes[size - 1] && all[4_000_000] === bytes[4_000_000], "arquivo de 9 MB sobe em pedaços e volta inteiro");
+  const part = await fetch(`${API}/api/files/${id}`, { headers: { range: "bytes=3999990-4000009" } });
+  const pb = new Uint8Array(await part.arrayBuffer());
+  ok(part.status === 206 && pb.length === 20 && pb[10] === bytes[4_000_000], "vídeo responde Range (pula sem baixar tudo)");
+  const grande = await fetch(`${API}/api/files/big`, { method: "POST", headers: { "content-type": "application/json", ...coord.headers }, body: JSON.stringify({ mime: "video/mp4", size: 60 * 1024 * 1024 }) });
+  ok(grande.status === 413, "vídeo acima de 50 MB é recusado");
+  const outro = await fetch(`${API}/api/files/big/${id}/0`, { method: "PUT", headers: { "content-type": "application/octet-stream", ...ana.headers }, body: bytes.subarray(0, chunk) });
+  ok(outro.status === 404, "só quem começou o envio manda os pedaços");
 }
 console.log("\nTUDO CERTO");

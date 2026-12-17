@@ -36,6 +36,8 @@ button:disabled { cursor: default; opacity: .45; }
 .op-brand small { color: var(--muted); font-size: 11px; font-weight: 600; }
 .op-mark { width: 38px; height: 38px; border-radius: 12px; background: var(--lime); color: #07110B; display: grid; place-items: center; }
 .op-pill { display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface); font-weight: 700; font-size: 13px; white-space: nowrap; }
+.op-acc { padding-left: 5px; }
+.op-av { width: 30px; height: 30px; border-radius: 99px; background: var(--cream); color: #07110B; display: grid; place-items: center; font-size: 11px; font-weight: 900; }
 .op-pill.icon { width: 40px; padding: 0; justify-content: center; }
 .op-pill.lime { background: var(--lime); color: #07110B; border-color: var(--lime); font-weight: 800; }
 .op-pill.warn { border-color: rgba(255, 210, 63, .4); }
@@ -166,7 +168,10 @@ button:disabled { cursor: default; opacity: .45; }
 .op-qr { display: flex; gap: 12px; align-items: center; padding: 12px; border-radius: 20px; background: var(--cream); color: #07110B; }
 .op-qr img { width: 92px; height: 92px; border-radius: 10px; flex-shrink: 0; }
 .op-qr-off { width: 92px; height: 92px; border-radius: 10px; flex-shrink: 0; display: grid; place-items: center; background: rgba(7,17,11,0.08); color: #3D6B2A; }
-.op-qr div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.op-qr .op-qr-t { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+.op-pin { flex-shrink: 0; display: flex; flex-direction: column; align-items: center; padding: 6px 12px; border-radius: 12px; background: #07110B; color: var(--cream); }
+.op-qr .op-pin small { color: rgba(245, 240, 230, .65); font-size: 10px; font-weight: 800; letter-spacing: .12em; }
+.op-qr .op-pin b { font-size: 24px; font-weight: 900; letter-spacing: .14em; font-variant-numeric: tabular-nums; }
 .op-qr b { font-size: 15px; }
 .op-qr small { font-size: 11.5px; color: #3D6B2A; font-weight: 600; }
 .op-qr .op-url { color: #07110B; font-weight: 700; overflow-wrap: anywhere; }

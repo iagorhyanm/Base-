@@ -9,6 +9,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import css from "../../../../lyrics/renderer/src/lyrics.css?inline";
 import { Operador } from "../../../../lyrics/renderer/src/Operador";
+import { uploadBig } from "../../../data/api";
 import type { Conn } from "../../../../lyrics/renderer/src/conn";
 import type { Snapshot } from "../../../../lyrics/renderer/src/types";
 import { useAppState } from "../../../data/store";
@@ -98,6 +99,11 @@ export default function LyricsAoVivo() {
           return (await fn(args)) as T;
         },
         login: () => undefined,
+        uploadVideo: async (file, progress) => {
+          const url = await uploadBig(file, progress);
+          const r = await engine.apply({ type: "screen.video", url }, { role: "local" });
+          if (!r.ok) throw new Error(r.error);
+        },
       };
       ch.onmessage = (ev: MessageEvent<TelaoMsg>) => {
         const m = ev.data;

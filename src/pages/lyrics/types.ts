@@ -14,6 +14,8 @@ export interface LiveState {
   aviso: string;
   screen: ScreenMode;
   bg: string;
+  dim: number;
+  videoUrl: string | null;
   fontSize: number;
   orderId: string | null;
   orderItemId: string | null;
@@ -54,6 +56,8 @@ export interface PhoneView extends LiveState {
   cloud: CloudView;
   quizzes: { id: string; title: string; count: number }[];
   decks: { id: string; title: string; count: number }[];
+  roomName?: string;
+  account?: string | null;
   online: boolean;
   at: number;
 }
@@ -64,6 +68,8 @@ export type Command =
   | { type: "lyrics.prev" }
   | { type: "screen.mode"; mode: ScreenMode }
   | { type: "screen.bg"; id: string }
+  | { type: "screen.dim"; level: 0 | 20 | 40 | 60 | 80 }
+  | { type: "screen.video"; url: string }
   | { type: "screen.fontSize"; size: number }
   | { type: "order.goto"; itemId: string }
   | { type: "root.open"; quizId: string }

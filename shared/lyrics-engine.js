@@ -13,6 +13,7 @@
  *   screenKey   chave da sala no telão da nuvem
  *   prepareDeck baixa os slides (programa) ou só ajusta os endereços (navegador)
  *   lanUrl      endereço do Wi-Fi (só no programa)
+ *   prepareVideo guarda o vídeo do fundo no disco (programa) ou só monta o endereço (navegador)
  */
 import QRCode from "qrcode";
 import { createCloud } from "./lyrics-cloud.js";
@@ -55,7 +56,7 @@ export function newPinPair() {
   return { op, leader };
 }
 
-export async function createEngineCore({ store: db, apiUrl, appUrl, secrets, screenKey, prepareDeck, lanUrl = null, platform = "desktop", allowLogin = true, log = console.log }) {
+export async function createEngineCore({ store: db, apiUrl, appUrl, secrets, screenKey, prepareDeck, prepareVideo = async (u) => u, lanUrl = null, platform = "desktop", allowLogin = true, log = console.log }) {
   const listeners = new Set();
   const emit = () => {
     for (const fn of listeners) fn();
@@ -69,10 +70,23 @@ export async function createEngineCore({ store: db, apiUrl, appUrl, secrets, scr
     db.setKv("seeded", true);
   }
   // PINs de 4 números: operador (tudo) e líder (passar telas, soltar quiz e enquete).
+  // Mudam a cada encontro (a cada dia): o PIN de sábado passado não vale mais.
+  const today = () => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  };
   let pins = db.getKv("pins");
-  if (!pins) {
-    pins = newPinPair();
+  if (!pins || pins.day !== today()) {
+    pins = { ...newPinPair(), day: today() };
     db.setKv("pins", pins);
+  }
+  function rotatePinsIfNewDay() {
+    if (pins.day === today()) return false;
+    pins = { ...newPinPair(), day: today() };
+    db.setKv("pins", pins);
+    if (loggedIn()) ensureRoom().catch(() => undefined);
+    emit();
+    return true;
   }
 
   let lib;
@@ -91,6 +105,23 @@ export async function createEngineCore({ store: db, apiUrl, appUrl, secrets, scr
   let lastOrderChange = db.getKv("lastOrderChange");
   let phones = 0;
   let lastError = "";
+  // Vídeo do fundo: endereço que o telão toca (no programa, o arquivo no disco).
+  let video = { url: null, src: null, loading: false };
+  function resolveVideo() {
+    const url = state.videoUrl ?? null;
+    if (url === video.url) return;
+    video = { url, src: null, loading: !!url };
+    if (!url) return emit();
+    prepareVideo(url, cloud)
+      .then((src) => {
+        if (video.url === url) video = { url, src, loading: false };
+      })
+      .catch((e) => {
+        log("vídeo do fundo:", e.message);
+        if (video.url === url) video = { url, src: null, loading: false };
+      })
+      .finally(emit);
+  }
 
   // ---------------------------------------------------------------- nuvem
 
@@ -271,6 +302,11 @@ export async function createEngineCore({ store: db, apiUrl, appUrl, secrets, scr
 
   // Batimento: busca comandos e marca o programa como ligado (a cada 4 s).
   const beat = setInterval(() => {
+    rotatePinsIfNewDay();
+    if (!video.src && !video.loading && state.videoUrl) {
+      video.url = null; // tenta baixar de novo (a internet pode ter voltado)
+      resolveVideo();
+    }
     if (loggedIn() && room) pullCmds();
     if (state.kind === "root" || CLOUD_KINDS.includes(state.kind)) refreshCloudView();
   }, 4000);
@@ -339,6 +375,7 @@ export async function createEngineCore({ store: db, apiUrl, appUrl, secrets, scr
     // Voltou de uma tela da nuvem: o telão do app volta para a tela inicial.
     state = r.state;
     db.setKv("state", state);
+    resolveVideo();
     emit();
     pushSoon();
     if (r.effects.length) refreshCloudView();
@@ -395,8 +432,18 @@ export async function createEngineCore({ store: db, apiUrl, appUrl, secrets, scr
       emit();
       return true;
     },
+    /** Sobe um vídeo de fundo para a nuvem (o celular também vê). Sem internet, fica só neste programa. */
+    async uploadVideo({ bytes, mime }) {
+      if (!loggedIn() || !cloud.online) return null;
+      try {
+        return await cloud.upload(bytes, mime);
+      } catch (e) {
+        log("vídeo não subiu:", e.message);
+        return null;
+      }
+    },
     async newPins() {
-      pins = newPinPair();
+      pins = { ...newPinPair(), day: today() };
       db.setKv("pins", pins);
       if (loggedIn()) await ensureRoom().catch(() => undefined);
       emit();
@@ -434,6 +481,8 @@ export async function createEngineCore({ store: db, apiUrl, appUrl, secrets, scr
       platform,
       cloudUrl: room && appUrl ? `${appUrl.replace(/\/$/, "")}/r/${room.code}` : null,
       lastError,
+      videoSrc: video.src,
+      videoLoading: video.loading,
     };
   }
 
@@ -445,6 +494,8 @@ export async function createEngineCore({ store: db, apiUrl, appUrl, secrets, scr
       cloud: cloudContent,
       quizzes: Object.values(lib.quizzes).map((q) => ({ id: q.id, title: q.title, count: q.questions.length })),
       decks: Object.values(lib.decks).map((d) => ({ id: d.id, title: d.title, count: d.count })),
+      roomName: room?.name ?? "",
+      account: cloud.device?.nickname ?? null,
       online: cloud.online,
       at: Date.now(),
     };
@@ -464,6 +515,7 @@ export async function createEngineCore({ store: db, apiUrl, appUrl, secrets, scr
 
   cloud.start();
   if (loggedIn()) syncSoon();
+  resolveVideo();
 
   return {
     apply,

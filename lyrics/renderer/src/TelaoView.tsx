@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "re
 // @ts-expect-error módulo JS compartilhado
 import { BACKGROUNDS } from "../../../shared/lyrics.js";
 import type { CloudView, LiveState, RootView, Snapshot } from "./types";
+import { BgLayer } from "../../../src/pages/lyrics/Fundo";
 
 /** Palco do telão: sempre 1920x1080, escalado para caber (no projetor e na prévia). */
 export function Stage({ children, bg }: { children: ReactNode; bg: string }) {
@@ -163,6 +164,7 @@ export function TelaoView({ snap, live = false }: { snap: Snapshot; live?: boole
 
   return (
     <Stage bg={state.screen === "black" ? "#000" : bg}>
+      {state.screen !== "black" && !showCloudFrame && <BgLayer bg={state.bg} dim={state.dim ?? 40} videoSrc={status.videoSrc} />}
       {iframeSrc && (
         <iframe
           title="Telão da Base"

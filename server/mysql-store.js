@@ -146,8 +146,20 @@ export async function createMysqlStore(config) {
       await pool.query("INSERT INTO files (id, device, mime, body, created) VALUES (?, ?, ?, ?, ?)", [f.id, f.device, f.mime, f.body, f.created]);
     },
     async getFile(id) {
-      const [rows] = await pool.query("SELECT mime, body FROM files WHERE id = ?", [id]);
-      return rows[0] ?? null;
+      const [rows] = await pool.query("SELECT mime, body, device, size, chunks FROM files WHERE id = ?", [id]);
+      const r = rows[0];
+      return r ? { mime: r.mime, body: r.body, device: r.device, size: r.size == null ? null : Number(r.size), chunks: r.chunks == null ? null : Number(r.chunks) } : null;
+    },
+    /** Arquivo grande: a linha em `files` (sem corpo) e os pedaços em `file_chunks`. */
+    async startBigFile(f) {
+      await pool.query("INSERT INTO files (id, device, mime, body, created, size, chunks) VALUES (?, ?, ?, '', ?, ?, ?)", [f.id, f.device, f.mime, f.created, f.size, f.chunks]);
+    },
+    async putChunk(id, n, body) {
+      await pool.query("REPLACE INTO file_chunks (file_id, n, body) VALUES (?, ?, ?)", [id, n, body]);
+    },
+    async getChunk(id, n) {
+      const [rows] = await pool.query("SELECT body FROM file_chunks WHERE file_id = ? AND n = ?", [id, n]);
+      return rows[0]?.body ?? null;
     },
   };
 }

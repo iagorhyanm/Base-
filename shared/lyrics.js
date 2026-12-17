@@ -74,12 +74,25 @@ export function joinLyrics(parts) {
 
 // ---------------------------------------------------------------- telão
 
+/**
+ * Fundos do telão. `anim` = vídeo gerado na hora (canvas, sem baixar nada).
+ * "video" = o vídeo que a liderança subiu (MP4/WebM, em loop e sem som).
+ */
 export const BACKGROUNDS = [
   { id: "verde", name: "Verde Base", css: "radial-gradient(120% 90% at 30% 10%, #24533C, #07110B 70%)" },
   { id: "preto", name: "Preto", css: "#000000" },
-  { id: "lime", name: "Lime suave", css: "linear-gradient(135deg, #3D6B2A, #0F1D15)" },
   { id: "noite", name: "Noite", css: "linear-gradient(160deg, #1B2A44, #07110B)" },
+  { id: "particulas", name: "Vídeo · Partículas", css: "radial-gradient(100% 80% at 50% 40%, #3A2A66, #0B0714 75%)", anim: "particulas" },
+  { id: "ondas", name: "Vídeo · Ondas", css: "linear-gradient(160deg, #B5532F, #3A1208)", anim: "ondas" },
+  { id: "luzes", name: "Vídeo · Luzes", css: "radial-gradient(90% 90% at 70% 30%, #3E5A12, #07110B 70%)", anim: "luzes" },
+  { id: "ceu", name: "Vídeo · Céu", css: "linear-gradient(180deg, #0B1A33, #1B2A44 60%, #2B3B5C)", anim: "ceu" },
+  { id: "video", name: "Seu vídeo", css: "#000000", video: true },
 ];
+/** Escurecer fundo: camada preta por cima do vídeo/imagem (padrão 40 %). */
+export const DIM_LEVELS = [0, 20, 40, 60, 80];
+/** Vídeo do fundo: guardado na nuvem (/api/files/...) ou só neste programa (local:...). */
+export const VIDEO_URL_RE = /^(\/api\/files\/[a-z0-9]{15}|local:[a-z0-9]{15}\.(mp4|webm))$/;
+export const VIDEO_MAX_BYTES = 50 * 1024 * 1024;
 export const SCREEN_MODES = ["text", "black", "logo", "clear"];
 /** O que pode estar no telão. Os quatro últimos vêm da nuvem (telas do app). */
 export const LIVE_KINDS = ["lyrics", "slides", "aviso", "root", "envelope", "enquete", "checkin"];
@@ -100,6 +113,8 @@ export function freshLiveState() {
     aviso: "",
     screen: "logo",
     bg: "verde",
+    dim: 40,
+    videoUrl: null,
     fontSize: 3,
     orderId: null,
     orderItemId: null,
@@ -115,6 +130,8 @@ export const commandSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("lyrics.prev") }),
   z.object({ type: z.literal("screen.mode"), mode: z.enum(["text", "black", "logo", "clear"]) }),
   z.object({ type: z.literal("screen.bg"), id: z.string().max(20) }),
+  z.object({ type: z.literal("screen.dim"), level: z.union([z.literal(0), z.literal(20), z.literal(40), z.literal(60), z.literal(80)]) }),
+  z.object({ type: z.literal("screen.video"), url: z.string().max(60).regex(VIDEO_URL_RE) }),
   z.object({ type: z.literal("screen.fontSize"), size: z.number().int().min(1).max(5) }),
   z.object({ type: z.literal("order.goto"), itemId: id }),
   z.object({ type: z.literal("root.open"), quizId: id }),
@@ -146,7 +163,7 @@ export function parseCommand(raw) {
 
 /** Papéis dos controles: o líder só passa telas e solta quiz e enquete. */
 export const ROLES = ["operador", "lider"];
-const LEADER_CMDS = new Set(["lyrics.go", "lyrics.next", "lyrics.prev", "slides.go", "root.open", "root.phase", "root.question", "poll.show"]);
+const LEADER_CMDS = new Set(["lyrics.go", "lyrics.next", "lyrics.prev", "slides.go", "root.open", "root.phase", "root.question", "root.end", "cloud.back", "poll.show"]);
 export function canRun(role, type) {
   if (role === "operador") return true;
   if (role === "lider") return LEADER_CMDS.has(type);
@@ -229,7 +246,15 @@ export function reduce(state, cmd, lib = {}) {
       break;
     case "screen.bg":
       if (!BACKGROUNDS.some((b) => b.id === cmd.id)) return err("Fundo inválido.");
+      if (cmd.id === "video" && !s.videoUrl) return err("Suba um vídeo primeiro.");
       s.bg = cmd.id;
+      break;
+    case "screen.dim":
+      s.dim = cmd.level;
+      break;
+    case "screen.video":
+      s.videoUrl = cmd.url;
+      s.bg = "video";
       break;
     case "screen.fontSize":
       s.fontSize = clamp(cmd.size, 1, 5);
