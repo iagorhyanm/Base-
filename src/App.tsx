@@ -42,6 +42,8 @@ const Controle = lazy(() => import("./pages/telao/Controle"));
 const Slides = lazy(() => import("./pages/slides/Slides"));
 const LyricsCloud = lazy(() => import("./pages/lyrics/LyricsCloud"));
 const LyricsPainel = lazy(() => import("./pages/lyrics/LyricsRoutes"));
+const LyricsAoVivo = lazy(() => import("./pages/lyrics/web/LyricsAoVivo"));
+const LyricsTelaoTela = lazy(() => import("./pages/lyrics/web/LyricsTelaoTela"));
 const Carregando = () => <p className="px muted" style={{ padding: 40 }}>Carregando...</p>;
 
 const COM_BARRA = ["/", "/agenda", "/licao", "/perfil"];
@@ -77,6 +79,8 @@ export default function App() {
   const isControle = pathname === "/controle" || pathname === "/slides" || pathname === "/lyrics" || pathname.startsWith("/lyrics/");
   // Controle do Base Lyrics pela internet: entra com o PIN, sem precisar de conta.
   const isLyricsRemote = /^\/r\/\d{4}$/.test(pathname);
+  // Janela do telão do Base Lyrics no navegador: recebe tudo da aba do operador.
+  const isLyricsTela = pathname === "/lyrics/telao-tela";
   // Tablet e computador: menu lateral; computador largo: coluna da direita.
   const wide = useMedia("(min-width: 768px)");
   const desk = useMedia("(min-width: 1360px)");
@@ -84,6 +88,7 @@ export default function App() {
 
   useEffect(() => {
     // Telões não precisam de conta: só leem o que está no ar.
+    if (isLyricsTela) return;
     if (isTelao || isLyricsRemote || (isRootTelao && !getIdentity())) startTelao();
     else init();
     // Abre a conexão uma vez só, ao carregar o app.
@@ -106,6 +111,13 @@ export default function App() {
     return (
       <Suspense fallback={null}>
         <Projecao />
+      </Suspense>
+    );
+  }
+  if (isLyricsTela) {
+    return (
+      <Suspense fallback={null}>
+        <LyricsTelaoTela />
       </Suspense>
     );
   }
@@ -193,6 +205,14 @@ export default function App() {
     );
   }
 
+  if (pathname === "/lyrics/ao-vivo" && podeTelao) {
+    return (
+      <Suspense fallback={<Carregando />}>
+        <LyricsAoVivo />
+        <Toaster />
+      </Suspense>
+    );
+  }
   if (isControle) {
     return (
       <div className="app">

@@ -140,10 +140,12 @@ export function Operador({ conn }: { conn: Conn }) {
           <span className={`op-dot ${status.online && status.loggedIn ? "on" : "off"}`} />
           {!status.loggedIn ? "Fora da nuvem · entrar" : status.online ? (status.outbox ? `Enviando ${status.outbox}…` : "Nuvem sincronizada") : "Sem internet · modo local"}
         </button>
-        <span className="op-pill">
-          <Smartphone size={15} />
-          {status.phones === 1 ? "1 controle conectado" : `${status.phones} controles conectados`}
-        </span>
+        {status.platform !== "web" && (
+          <span className="op-pill">
+            <Smartphone size={15} />
+            {status.phones === 1 ? "1 controle conectado" : `${status.phones} controles conectados`}
+          </span>
+        )}
         <button type="button" className="op-pill icon" onClick={() => setModal("settings")} aria-label="Configurações">
           <Settings size={16} />
         </button>
@@ -229,17 +231,7 @@ export function Operador({ conn }: { conn: Conn }) {
         </div>
         {state.kind === "root" ? <RootControls snap={snap} send={send} quiz={lib.quizzes[sel.root ?? ""] ?? null} /> : <TextControls snap={snap} send={send} />}
         <div className="op-sp" />
-        <div className="op-qr">
-          <img src={status.qrCloud && status.online ? status.qrCloud : status.qrLan} alt="QR para controlar pelo celular" />
-          <div>
-            <b>Controle pelo celular</b>
-            <small>{status.qrCloud && status.online ? "Pela internet ou no Wi-Fi da igreja ·" : "Só no Wi-Fi da igreja ·"}</small>
-            <small className="op-url">{status.qrCloud && status.online ? status.cloudUrl!.replace(/^https?:\/\//, "") : status.lanUrl.replace(/^https?:\/\//, "")}</small>
-            <small>
-              PIN operador <b>{status.pins.op}</b> · líder <b>{status.pins.leader}</b>
-            </small>
-          </div>
-        </div>
+        <QrCard status={status} />
       </aside>
 
       {/* ------------------------------------------------ rodapé */}
@@ -581,6 +573,27 @@ function RootControls({ snap, send, quiz }: { snap: Snapshot; send: (c: Command)
   );
 }
 
+// ---------------------------------------------------------------- QR do celular
+
+function QrCard({ status }: { status: Snapshot["status"] }) {
+  const cloud = !!(status.qrCloud && status.online);
+  const img = cloud ? status.qrCloud : status.qrLan;
+  const url = cloud ? status.cloudUrl : status.lanUrl;
+  return (
+    <div className="op-qr">
+      {img ? <img src={img} alt="QR para controlar pelo celular" /> : <span className="op-qr-off"><Smartphone size={28} /></span>}
+      <div>
+        <b>Controle pelo celular</b>
+        <small>{!url ? "Precisa de internet e da sala na nuvem." : cloud ? (status.lanUrl ? "Pela internet ou no Wi-Fi da igreja ·" : "Pela internet ·") : "Só no Wi-Fi da igreja ·"}</small>
+        {url && <small className="op-url">{url.replace(/^https?:\/\//, "")}</small>}
+        <small>
+          PIN operador <b>{status.pins.op}</b> · líder <b>{status.pins.leader}</b>
+        </small>
+      </div>
+    </div>
+  );
+}
+
 // ---------------------------------------------------------------- telão (monitor)
 
 function TelaoButton({ onOpen }: { onOpen: () => void }) {
@@ -623,7 +636,7 @@ function TelaoModal({ onClose }: { onClose: () => void }) {
             </button>
           ))}
           <button type="button" className="op-btn" onClick={() => window.baseLyrics!.closeTelao().then(onClose)}>Fechar o telão</button>
-          <p className="op-muted small">O programa lembra o monitor escolhido. No telão não aparece cursor nem moldura.</p>
+          <p className="op-muted small">{window.baseLyrics.version === "navegador" ? "O telão abre numa janela nova. Clique nela uma vez para ficar em tela cheia." : "O programa lembra o monitor escolhido. No telão não aparece cursor nem moldura."}</p>
         </div>
       ) : (
         <div className="op-stack">
@@ -710,7 +723,7 @@ function SettingsModal({ conn, snap, onClose, onLogin }: { conn: Conn; snap: Sna
             {status.loggedIn ? (
               <>
                 <button type="button" className="op-btn" onClick={() => act("sync")}>Sincronizar agora</button>
-                <button type="button" className="op-btn" onClick={() => act("logout")}>Sair da conta</button>
+                {status.platform !== "web" && <button type="button" className="op-btn" onClick={() => act("logout")}>Sair da conta</button>}
               </>
             ) : (
               <button type="button" className="op-btn lime" onClick={onLogin}>Entrar</button>
@@ -732,7 +745,7 @@ function SettingsModal({ conn, snap, onClose, onLogin }: { conn: Conn; snap: Sna
           </p>
           <button type="button" className="op-btn" onClick={() => act("newPins")}>Gerar PINs novos (desconecta os celulares)</button>
         </div>
-        <p className="op-muted small">Base Lyrics {window.baseLyrics?.version ?? "(navegador)"} · celular no Wi-Fi: {status.lanUrl}</p>
+        <p className="op-muted small">Base Lyrics {window.baseLyrics?.version ?? "(navegador)"}{status.lanUrl ? ` · celular no Wi-Fi: ${status.lanUrl}` : " · celulares pela internet"}</p>
       </div>
     </Modal>
   );

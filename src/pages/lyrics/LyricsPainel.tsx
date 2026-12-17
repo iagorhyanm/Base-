@@ -79,8 +79,12 @@ export function LyricsInicio() {
         <Link to="/root" className="lp-tile violet"><Trophy size={22} /><b>Quizzes</b><small>Base Root</small></Link>
         <Link to="/slides" className="lp-tile coral"><Presentation size={22} /><b>Slides</b><small>PDF do Canva ou PowerPoint</small></Link>
       </div>
+      <Link to="/lyrics/ao-vivo" className="lp-room lp-web">
+        <Monitor size={20} />
+        <span><b>Projetar pelo navegador</b><small>No computador, sem instalar nada. Precisa de internet.</small></span>
+      </Link>
       <p className="muted" style={{ margin: 0, fontSize: 13 }}>
-        Programa para o notebook (Windows e Mac): <a href="https://github.com/iagorhyanm/base-/releases/latest" target="_blank" rel="noreferrer">baixar o Base Lyrics</a>.
+        Programa para o notebook (Windows e Mac, funciona sem internet): <a href="https://github.com/iagorhyanm/base-/releases/latest" target="_blank" rel="noreferrer">baixar o Base Lyrics</a>.
       </p>
     </main>
   );

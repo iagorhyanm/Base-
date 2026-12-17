@@ -6,6 +6,8 @@
 .lp-room { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 10px 14px; border-radius: 18px; background: #07110B; color: var(--cream); text-decoration: none; }
 .lp-room span { display: flex; flex-direction: column; min-width: 0; }
 .lp-room small { color: var(--muted); font-size: 12px; }
+.lp-web { border: 2px solid var(--lime); }
+.lp-web svg { color: var(--lime); flex-shrink: 0; }
 .lp-tile { display: flex; flex-direction: column; gap: 6px; padding: 16px; min-height: 132px; border-radius: 26px; color: #07110B; text-decoration: none; justify-content: flex-end; }
 .lp-tile b { font-size: 17px; line-height: 1.15; }
 .lp-tile small { font-size: 12px; opacity: .75; }

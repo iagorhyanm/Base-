@@ -2,6 +2,8 @@
 
 O Base Lyrics é o programa de projeção da Base Jovem. Ele fica no notebook ligado ao projetor e mostra letras, slides, Base Root, envelope de oração e check-in no telão. As letras e os slides funcionam mesmo sem internet.
 
+> **Não dá para instalar?** (Chromebook, computador da escola ou do trabalho.) Abra **base.bylab21.com/lyrics/ao-vivo** no Chrome, com a conta da liderança. É a mesma tela, só que precisa de internet. O botão **Abrir telão** abre o telão numa janela nova: arraste para o projetor e clique nela para ficar em tela cheia. Libere os pop-ups do site se o navegador pedir.
+
 ## 1. Baixar
 
 Abra **github.com/iagorhyanm/base-/releases/latest** (ou, no app, **Base Lyrics › baixar o Base Lyrics**).

@@ -1,5 +1,5 @@
 /**
- * Conexão com a nuvem da Base (api-base.bylab21.com).
+ * Conexão com a nuvem da Base (api-base.bylab21.com). Roda no programa (Node) e no navegador.
  *
  * Só conexões de saída: chamadas RPC e o tempo real (Server-Sent Events) do servidor.
  * Se a internet cair, tudo continua na rede local; quando ela volta, a conexão se
@@ -47,7 +47,7 @@ export function createCloud({ apiUrl, secrets, onTopics, onStatus, log = () => {
     const url = /^https?:/.test(path) ? path : `${api}${path}`;
     const res = await fetch(url);
     if (!res.ok) throw new Error(`Imagem ${res.status}`);
-    return { type: res.headers.get("content-type") || "image/jpeg", body: Buffer.from(await res.arrayBuffer()) };
+    return { type: res.headers.get("content-type") || "image/jpeg", bytes: new Uint8Array(await res.arrayBuffer()) };
   }
 
   /** Tempo real: avisa os tópicos que mudaram (songs, screens, root_games...). */

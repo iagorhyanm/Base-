@@ -116,6 +116,7 @@ O quiz, a pergunta aberta e o aviso lançados pela tela **Ao vivo** aparecem no 
 
 Programa para o notebook do projetor (Windows e Mac, pasta `lyrics/`, Electron). Mostra letras, slides, Base Root, envelope, enquete e check-in no telão. Letras, slides baixados e avisos funcionam sem internet. Instalação: [`lyrics/COMO-INSTALAR.md`](lyrics/COMO-INSTALAR.md).
 
+- **Sem instalar (navegador):** `base.bylab21.com/lyrics/ao-vivo` no computador (Chrome ou Edge), com a conta da liderança. Mesma tela do programa; o telão abre numa segunda janela (um clique deixa em tela cheia) e os celulares controlam pela internet. Precisa de internet e só uma aba por navegador. Serve para Chromebook e computadores onde não dá para instalar.
 - **Janelas:** operador (biblioteca, ordem do sábado, telas da música, prévia, controles e QR) e telão em tela cheia no projetor. Teclado: ← →, 1 a 9, B, L, Esc.
 - **Celulares no Wi-Fi:** servidor local na porta 3021 (`/r`), QR e PIN de 4 dígitos. PIN do operador faz tudo; PIN do líder só passa telas e solta quiz ou enquete. No máximo 5 tentativas de PIN por minuto.
 - **Celulares fora do Wi-Fi:** `base.bylab21.com/r/<sala>` (PIN ou conta com a tag Telão). Os comandos passam pelo servidor (`lyricsCmd`) e o notebook busca e aplica (`lyricsPull`/`lyricsPush`).

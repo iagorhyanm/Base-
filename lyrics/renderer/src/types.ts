@@ -11,13 +11,14 @@ export interface Status {
   outbox: number;
   room: { id: string; code: string; name: string } | null;
   phones: number;
-  lanUrl: string;
+  lanUrl: string | null;
+  platform?: "desktop" | "web";
   cloudUrl: string | null;
   lastError: string;
   pins: { op: string; leader: string };
   screenKey: string;
   appUrl: string | null;
-  qrLan: string;
+  qrLan: string | null;
   qrCloud: string | null;
 }
 
