@@ -79,6 +79,8 @@ As variáveis `VITE_*` entram no app na hora do build: depois de mudar, publique
 
 ## Direção, tags e acessos
 
+- **Cargos:** Diretor, Coordenador, Professor e Jovem (as tags Diretoria, Coordenador e Professor; sem nenhuma = Jovem). A liderança vê o escudo no Início e abre o **Admin da Base** (`/admin`). Só o Diretor troca cargos (`/admin/membros`); o servidor não deixa rebaixar o último Diretor.
+- **Senha:** conta nova precisa de 15 caracteres ou mais (tipo 3 palavras) e não pode ser senha comum (`shared/senha.js`, conferido também no servidor). Contas antigas continuam entrando com a senha que têm.
 - **Diretoria:** a conta com o telefone de `DIRECTOR_PHONES` vira Diretoria sozinha ao criar a conta ou entrar.
 - **Dashboard** em `/direcao` (ou Perfil › Direção):
   - **Membros:** dados de cada um, se ativou as notificações, se instalou o app, as tags e "Gerar senha nova" para quem esqueceu.
@@ -118,8 +120,12 @@ Programa para o notebook do projetor (Windows e Mac, pasta `lyrics/`, Electron).
 
 - **Sem instalar (navegador):** `base.bylab21.com/lyrics/ao-vivo` no computador (Chrome ou Edge), com a conta da liderança. Mesma tela do programa; o telão abre numa segunda janela (um clique deixa em tela cheia) e os celulares controlam pela internet. Precisa de internet e só uma aba por navegador. Serve para Chromebook e computadores onde não dá para instalar.
 - **Janelas:** operador (biblioteca, ordem do sábado, telas da música, prévia, controles e QR) e telão em tela cheia no projetor. Teclado: ← →, 1 a 9, B, L, Esc.
-- **Celulares no Wi-Fi:** servidor local na porta 3021 (`/r`), QR e PIN de 4 dígitos. PIN do operador faz tudo; PIN do líder só passa telas e solta quiz ou enquete. No máximo 5 tentativas de PIN por minuto.
-- **Celulares fora do Wi-Fi:** `base.bylab21.com/r/<sala>` (PIN ou conta com a tag Telão). Os comandos passam pelo servidor (`lyricsCmd`) e o notebook busca e aplica (`lyricsPull`/`lyricsPush`).
+- **Conta:** o programa fica logado numa conta da liderança e mostra "Conta de ..." em cima. Músicas, ordem do sábado, slides e quizzes são dessa conta e sincronizam.
+- **Conectar o celular:** o cartão "Controle pelo celular" tem o QR e o PIN de 4 dígitos. O PIN só aparece ali (nunca no telão) e muda a cada encontro. Lendo o QR com o app logado numa conta de Diretor, Coordenador ou Professor: **Conectar e controlar** (operador, sem PIN). Sem conta: nome + PIN (líder: passa as telas e solta o quiz). No máximo 5 tentativas de PIN por minuto.
+- **Controle pelo celular:** abas Ao vivo (tela atual e próximas, Anterior/Próxima, Tela preta, Logo, Limpar, Fundo), Músicas (busca e Nova), Slides, Base Root (abrir o quiz e conduzir as fases) e Ordem (arrastar, adicionar item; muda no computador na hora).
+- **Fundo:** Verde Base, Preto, Noite, quatro "vídeos" gerados na hora (Partículas, Ondas, Luzes, Céu) e **+ vídeo** (MP4/WebM até 50 MB, em loop e sem som; no programa fica salvo no disco). **Escurecer fundo:** 0 a 80 %, padrão 40 %. Sincroniza entre computador e celular.
+- **Celulares no Wi-Fi:** servidor local na porta 3021 (`/r`), com o PIN. O PIN do operador (em Configurações) faz tudo e serve para quando a internet cai.
+- **Celulares fora do Wi-Fi:** `base.bylab21.com/r/<sala>` (conta da liderança ou nome + PIN). Os comandos passam pelo servidor (`lyricsCmd`) e o notebook busca e aplica (`lyricsPull`/`lyricsPush`).
 - **No app:** `/lyrics` (músicas com partes VERSO/REFRÃO/PONTE/FINAL, tom e autor; montar o sábado arrastando). Quizzes e slides continuam em `/root` e `/slides`.
 - **Sem internet:** tudo fica no SQLite do notebook; o que muda vai para uma fila com IDs fixos e sobe sozinho quando a internet volta.
 - **Protocolo:** `shared/lyrics.js` (zod), usado pelo notebook, pelo servidor e pelo celular. Testes: `node --test scripts/teste-lyrics.mjs` e `cd lyrics && npm test`.
@@ -163,6 +169,7 @@ Sem essas variáveis, a opção do Canva some e o caminho do PDF continua valend
    - **tempo:** 10, 20, 30 ou 60 s;
    - **pontos:** Normal (1000), Dobro (2000) ou Sem pontos;
    - **imagem:** opcional.
+   - **Fundo do quiz** (botão em cima, ao lado de Salvar rascunho): imagem JPG, PNG, WebP ou GIF até 10 MB. Aparece no telão no lobby, nas perguntas e no resultado, escurecido 40 %.
 4. Marque a resposta certa no círculo (dá para marcar mais de uma).
 5. **Salvar rascunho** guarda o quiz. **Iniciar ao vivo** cria o jogo e abre o telão.
 

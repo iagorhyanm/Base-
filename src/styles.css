@@ -433,7 +433,7 @@ a.card.outline:hover { background: var(--surface); }
   font-family: var(--font-title); font-weight: 900; border-radius: 12px;
 }
 .stage-wrap { position: fixed; inset: 0; padding-top: var(--topo); background: #08110c; display: flex; align-items: center; justify-content: center; overflow: hidden; }
-.stage { width: 1280px; height: 720px; flex-shrink: 0; background: var(--bg); color: var(--text); position: relative; overflow: hidden; transform-origin: center; }
+.stage { width: 1280px; height: 720px; flex-shrink: 0; background: var(--bg); color: var(--text); position: relative; overflow: hidden; transform-origin: center; isolation: isolate; }
 .pop { animation: pop 560ms var(--e-pop) both; }
 @keyframes pop { from { opacity: 0; transform: scale(.85); filter: blur(4px); } to { opacity: 1; transform: none; filter: none; } }
 .grow-bar { transform-origin: bottom; animation: grow var(--d5) var(--e-pop) both; }

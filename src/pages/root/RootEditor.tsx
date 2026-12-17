@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { ArrowDown, ArrowUp, Check, GripVertical, ImagePlus, Play, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Check, GripVertical, ImagePlus, Play, Trash2, X } from "lucide-react";
 import { rootCall } from "../../data/store";
-import { uploadImage } from "../../data/api";
+import { fileUrl, uploadBig, uploadImage } from "../../data/api";
 import { attempt, toast } from "../../components/Toast";
 import { resizeImage } from "../../utils";
 import { ANS, Letter, RootLogo, type RootQuestion } from "./common";
@@ -24,6 +24,9 @@ export default function RootEditor() {
   const [cur, setCur] = useState(0);
   const [loading, setLoading] = useState(!!id);
   const [saving, setSaving] = useState(false);
+  const [bg, setBg] = useState<string | null>(null);
+  const [bgUp, setBgUp] = useState<number | null>(null);
+  const bgInput = useRef<HTMLInputElement>(null);
   const drag = useRef<number | null>(null);
 
   useEffect(() => {
@@ -34,6 +37,7 @@ export default function RootEditor() {
         if (q) {
           setTitle(q.data.title);
           setQs(q.data.questions?.length ? q.data.questions : [newQuestion()]);
+          setBg((q.data as { background?: string | null }).background ?? null);
         }
       })
       .finally(() => setLoading(false));
@@ -62,7 +66,7 @@ export default function RootEditor() {
     .filter(Boolean);
 
   async function save() {
-    const data = { title: title.trim() || "Quiz da Base", questions: qs.map((x) => ({ ...x, options: x.type === "vf" ? x.options : x.options.map((o) => o.trim()) })) };
+    const data = { title: title.trim() || "Quiz da Base", background: bg, questions: qs.map((x) => ({ ...x, options: x.type === "vf" ? x.options : x.options.map((o) => o.trim()) })) };
     if (quizId) await rootCall("update", { col: "root_quizzes", id: quizId, data });
     else {
       const created = await rootCall<{ id: string }>("create", { col: "root_quizzes", data });
@@ -73,6 +77,15 @@ export default function RootEditor() {
     return quizId;
   }
 
+  /** Fundo do quiz: JPG, PNG, WebP ou GIF até 10 MB (o GIF continua animado). */
+  const pickBg = (f: File | undefined) => {
+    if (!f) return;
+    if (!/^image\/(jpeg|png|webp|gif)$/.test(f.type)) return toast("Só imagem JPG, PNG, WebP ou GIF.");
+    if (f.size > 10 * 1024 * 1024) return toast("Imagem grande demais (até 10 MB).");
+    setBgUp(0);
+    attempt(async () => setBg(await uploadBig(f, setBgUp)), "Fundo do quiz pronto. Salve o rascunho.").finally(() => setBgUp(null));
+  };
+
   if (loading) return <div className="root-wide" style={{ padding: 40 }}>Carregando...</div>;
 
   return (
@@ -82,6 +95,18 @@ export default function RootEditor() {
         <RootLogo size={24} />
         <label htmlFor="titulo" className="sr-only">Nome do quiz</label>
         <input id="titulo" className="field" value={title} onChange={(e) => setTitle(e.target.value)} style={{ flex: "1 1 240px", minWidth: 0, height: 44, padding: "0 16px", borderRadius: 12, fontSize: 16, fontWeight: 700 }} />
+        <span className="row" style={{ gap: 6 }}>
+          <button type="button" className="pill outline" disabled={bgUp !== null} onClick={() => bgInput.current?.click()} style={{ gap: 8 }}>
+            {bg ? <img src={fileUrl(bg)} alt="" style={{ width: 34, height: 22, objectFit: "cover", borderRadius: 6 }} /> : <ImagePlus size={18} aria-hidden="true" />}
+            {bgUp !== null ? `Enviando ${Math.round(bgUp * 100)}%` : bg ? "Trocar fundo" : "Fundo: imagem ou GIF"}
+          </button>
+          {bg && bgUp === null && (
+            <button type="button" className="icon-btn" onClick={() => setBg(null)} aria-label="Tirar o fundo do quiz">
+              <X size={18} />
+            </button>
+          )}
+          <input ref={bgInput} type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden onChange={(e) => { pickBg(e.target.files?.[0]); e.target.value = ""; }} />
+        </span>
         <button type="button" className="pill outline" disabled={saving} onClick={() => { setSaving(true); attempt(save, "Rascunho salvo").finally(() => setSaving(false)); }}>
           Salvar rascunho
         </button>

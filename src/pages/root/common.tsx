@@ -37,6 +37,8 @@ export interface RootGame {
   questionStartedAt: number | null;
   players: RootPlayer[];
   serverNow: number;
+  /** Fundo do quiz (imagem ou GIF), no lobby, nas perguntas e no resultado. */
+  background?: string | null;
   question?: { text: string; type: string; options: string[]; image: string | null; timeLimit: number; pointsMode: string; correct?: number[] };
   answered?: number;
   counts?: number[];

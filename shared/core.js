@@ -775,8 +775,10 @@ export function createCore(store, opts) {
         code = String(1000 + Math.floor(Math.random() * 9000));
         if (!(await store.findDocs("root_games", { uniqPrefix: `root_games:${code}` })).length) break;
       }
+      const bg = String(quiz.data.background ?? "");
+      const background = /^\/api\/files\/[a-z0-9]{15}$/.test(bg) || (bg.startsWith("data:image/") && bg.length < 14_000_000) ? bg : null;
       const game = await insert("root_games", d.id, quiz.id, {
-        title: quiz.data.title || "Quiz da Base", code, status: "lobby", index: -1, questionStartedAt: null, questions,
+        title: quiz.data.title || "Quiz da Base", code, status: "lobby", index: -1, questionStartedAt: null, questions, background,
       });
       await insert("notifications", d.id, "", { who: "Base Root", text: `${game.data.title} começando no telão. Bora jogar!`, icon: "root", color: "#B49CF0", href: "/" });
       return { id: game.id, code };

@@ -1,3 +1,4 @@
+import { fileUrl } from "../../data/api";
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { Check } from "lucide-react";
@@ -74,8 +75,14 @@ export default function RootTelao() {
  */
 export function RootScreens({ game, btn, coord = false }: { game: RootGame; btn?: (label: string) => React.ReactNode; coord?: boolean }) {
   const b = (label: string) => (btn ? btn(label) : null);
+  const bg = game.background && ["lobby", "question", "result"].includes(game.status) ? fileUrl(game.background) : null;
   return (
     <>
+      {bg && (
+        <div aria-hidden="true" style={{ position: "absolute", inset: 0, zIndex: -1, backgroundImage: `url("${bg}")`, backgroundSize: "cover", backgroundPosition: "center" }}>
+          <div style={{ position: "absolute", inset: 0, background: "rgba(0,0,0,.4)" }} />
+        </div>
+      )}
       {game.status === "lobby" && <Lobby game={game} action={b("COMEÇAR O JOGO")} />}
       {game.status === "question" && <Pergunta game={game} action={coord ? b("Fechar pergunta") : null} />}
       {game.status === "result" && <Resultado game={game} action={b("Ver placar")} />}

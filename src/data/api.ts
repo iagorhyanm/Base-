@@ -147,7 +147,13 @@ export async function uploadImage(dataUrl: string): Promise<string> {
 export async function uploadBig(file: Blob, onProgress?: (p: number) => void): Promise<string> {
   if (MODE === "demo") {
     onProgress?.(1);
-    return URL.createObjectURL(file);
+    if (!file.type.startsWith("image/")) return URL.createObjectURL(file);
+    return await new Promise<string>((ok, no) => {
+      const r = new FileReader();
+      r.onload = () => ok(String(r.result));
+      r.onerror = () => no(new CallError(400, "Não deu para ler a imagem."));
+      r.readAsDataURL(file);
+    });
   }
   const ident = getIdentity()!;
   const auth = { "x-device-id": ident.id, "x-device-key": ident.token };
