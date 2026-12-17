@@ -32,6 +32,8 @@ export interface User {
   /** Permissões que as tags da conta dão (ver PERMS em shared/core.js). */
   perms: string[];
   tags: { id: string; name: string; color: string }[];
+  /** Cargo pelas tags de sistema (diretor, coordenador, professor ou jovem). */
+  cargo: "diretor" | "coordenador" | "professor" | "jovem";
 }
 
 export interface Comment {

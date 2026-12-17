@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { Camera, ChevronRight, HandHeart, LayoutDashboard, LogOut, MapPin, MonitorPlay, Music, Pencil, QrCode, Radio, Star, Trophy, Users } from "lucide-react";
-import { callServer, logout, updateProfile, useAppState, useCoordinator } from "../data/store";
+import { Camera, ChevronRight, LogOut, Pencil } from "lucide-react";
+import { callServer, logout, updateProfile, useAppState } from "../data/store";
 import { AVATAR_COLORS } from "../data/seed";
 import { Abas, Conquistas, GradePosts, NumerosPerfil, PerfilBloco } from "../components/Conquistas";
 import { Modal } from "../components/Modal";
@@ -12,7 +12,6 @@ const ABAS = ["Posts", "Salvos", "Testemunhos"] as const;
 
 export default function Perfil() {
   const s = useAppState();
-  const coord = useCoordinator();
   const u = s.user;
   const [aba, setAba] = useState<(typeof ABAS)[number]>("Posts");
   const [editing, setEditing] = useState(false);
@@ -58,26 +57,7 @@ export default function Perfil() {
           <GradePosts posts={posts} vazio={aba === "Salvos" ? "Toque no marcador de um post para salvar." : "Nada por aqui ainda. Que tal postar algo?"} />
         </div>
 
-        <h2 style={{ margin: "6px 4px 0", fontWeight: 800, fontSize: 20 }}>Atalhos</h2>
-        <div className="list-box">
-          <Atalho to="/checkin" icon={<QrCode size={18} color="var(--lime)" aria-hidden="true" />} label="Check-in" />
-          <Atalho to="/pontos" icon={<Star size={18} color="var(--sand)" aria-hidden="true" />} label="Meus pontos" />
-          {u.perms.includes("telao") && <Atalho to="/controle" icon={<MonitorPlay size={18} color="var(--lime)" aria-hidden="true" />} label="Controle remoto do telão" />}
-          {u.perms.includes("telao") && <Atalho to="/lyrics" icon={<Music size={18} color="var(--lime)" aria-hidden="true" />} label="Base Lyrics (letras e ordem do sábado)" />}
-          {u.perms.includes("checkin") && <Atalho to="/checkin/admin" icon={<MapPin size={18} color="var(--lime)" aria-hidden="true" />} label="Check-in (liderança): criar QR Codes" />}
-          {coord && <Atalho to="/ao-vivo" icon={<Radio size={18} color="var(--live)" aria-hidden="true" />} label="Painel Ao Vivo" />}
-          {u.perms.includes("root") && <Atalho to="/root" icon={<Trophy size={18} color="#B69CFF" aria-hidden="true" />} label="Base Root (quizzes no telão)" />}
-          {u.perms.some((p) => ["membros", "tags", "notificar", "limpeza"].includes(p)) && (
-            <Atalho to="/direcao" icon={<LayoutDashboard size={18} color="var(--lime)" aria-hidden="true" />} label="Direção (membros, tags e notificações)" />
-          )}
-          <Atalho to="/grupos" icon={<Users size={18} color="var(--green)" aria-hidden="true" />} label="Grupos" />
-          <Atalho to="/oracao" icon={<HandHeart size={18} color="var(--sand)" aria-hidden="true" />} label="Mural de oração" />
-          <button type="button" className="list-row" style={{ width: "100%", border: 0, borderTop: "1px solid var(--line)", background: "transparent", color: "var(--sand)" }} onClick={() => confirm("Sair da sua conta neste aparelho?") && logout()}>
-            <span className="row"><LogOut size={18} aria-hidden="true" /> Sair da conta</span>
-          </button>
-        </div>
-        <p className="small muted" style={{ margin: "0 4px" }}>{u.email}</p>
-      </div>
+              </div>
 
       {editing && <EditarPerfil onClose={() => setEditing(false)} />}
     </main>
@@ -179,16 +159,11 @@ function EditarPerfil({ onClose }: { onClose: () => void }) {
           <textarea id="bio" rows={3} className="field" value={f.bio} onChange={(e) => setF({ ...f, bio: e.target.value })} />
         </div>
         <button type="submit" className="cta" disabled={saving}>{saving ? "Salvando..." : "Salvar"}</button>
+        <button type="button" className="pill outline" style={{ alignSelf: "center", color: "var(--sand)" }} onClick={() => confirm("Sair da sua conta neste aparelho?") && logout()}>
+          <LogOut size={16} aria-hidden="true" /> Sair da conta
+        </button>
+        <p className="small muted" style={{ margin: 0, textAlign: "center" }}>{u.email}</p>
       </form>
     </Modal>
-  );
-}
-
-function Atalho({ to, icon, label }: { to: string; icon: React.ReactNode; label: string }) {
-  return (
-    <Link to={to} className="list-row" style={{ color: "var(--text)", textDecoration: "none" }}>
-      <span className="row">{icon} {label}</span>
-      <ChevronRight size={18} aria-hidden="true" />
-    </Link>
   );
 }

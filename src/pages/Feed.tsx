@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
+import { IconeAdmin } from "../components/IconeAdmin";
 import { Bell, Gamepad2, MessageCircle, QrCode, Radio } from "lucide-react";
 import { getFeed, markStorySeen, useAppState, useCoordinator } from "../data/store";
 import { licao } from "../data/licao";
@@ -52,6 +53,11 @@ export default function Feed() {
         <Link to="/grupos" className="icon-btn" aria-label="Grupos">
           <MessageCircle size={22} aria-hidden="true" />
         </Link>
+        {s.user.cargo !== "jovem" && (
+          <Link to="/admin" className="icon-btn pr" aria-label="Administração" style={{ color: "var(--lime)", borderColor: "var(--lime)" }}>
+            <IconeAdmin />
+          </Link>
+        )}
         <Link to="/notificacoes" className="icon-btn" aria-label={unread ? "Notificações, há novas" : "Notificações"}>
           <Bell size={22} aria-hidden="true" />
           {unread && <span className="dot" aria-hidden="true" />}

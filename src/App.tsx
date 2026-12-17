@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from "react";
-import { Route, Routes, useLocation } from "react-router-dom";
+import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { BottomNav } from "./components/BottomNav";
 import { Toaster } from "./components/Toast";
 import { init, markInstalled, setRoute, startTelao, useAppState, useCan } from "./data/store";
@@ -42,6 +42,8 @@ const Controle = lazy(() => import("./pages/telao/Controle"));
 const Slides = lazy(() => import("./pages/slides/Slides"));
 const LyricsCloud = lazy(() => import("./pages/lyrics/LyricsCloud"));
 const LyricsPainel = lazy(() => import("./pages/lyrics/LyricsRoutes"));
+const Admin = lazy(() => import("./pages/admin/Admin"));
+const Membros = lazy(() => import("./pages/admin/Membros"));
 const LyricsAoVivo = lazy(() => import("./pages/lyrics/web/LyricsAoVivo"));
 const LyricsTelaoTela = lazy(() => import("./pages/lyrics/web/LyricsTelaoTela"));
 const Carregando = () => <p className="px muted" style={{ padding: 40 }}>Carregando...</p>;
@@ -276,6 +278,8 @@ export default function App() {
         <Route path="/grupos/:id" element={<Grupo />} />
         <Route path="/grupos/:id/editar" element={<GrupoEditor />} />
         <Route path="/direcao" element={<Direcao />} />
+        <Route path="/admin" element={s.user.cargo !== "jovem" ? <Suspense fallback={<Carregando />}><Admin /></Suspense> : <Navigate to="/" replace />} />
+        <Route path="/admin/membros" element={s.user.cargo === "diretor" ? <Suspense fallback={<Carregando />}><Membros /></Suspense> : <Navigate to="/" replace />} />
         <Route path="/perfil" element={<Perfil />} />
         <Route path="/pessoa/:id" element={<PerfilPublico />} />
         <Route path="/ao-vivo" element={<AoVivo />} />

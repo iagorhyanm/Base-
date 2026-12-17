@@ -1,0 +1,50 @@
+/* Admin da Base (Fase 6): quadrados com ícone e cor, faixa do Base Lyrics. */
+.adm { padding: 12px 16px 0; display: flex; flex-direction: column; gap: 14px; }
+.adm-head { gap: 12px; align-items: center; }
+.adm-head h1 { margin: 0; font-size: 26px; font-weight: 900; letter-spacing: -.8px; line-height: 1.05; }
+.adm-k { display: block; font-size: 12px; font-weight: 800; letter-spacing: .14em; color: var(--muted); }
+.adm-shield { width: 48px; height: 48px; border-radius: 18px; background: var(--lime); color: var(--on-lime); display: grid; place-items: center; flex-shrink: 0; }
+.adm-lyrics { display: flex; align-items: center; gap: 12px; padding: 16px; border-radius: 26px; background: var(--cream); color: #07110B; text-decoration: none; }
+.adm-lyrics.off { background: var(--surface); color: var(--text); border: 1px solid var(--border); }
+.adm-lyrics-i { width: 48px; height: 48px; border-radius: 16px; background: #07110B; color: var(--lime); display: grid; place-items: center; flex-shrink: 0; }
+.adm-lyrics .grow { display: flex; flex-direction: column; min-width: 0; gap: 2px; }
+.adm-lyrics small { font-size: 11.5px; font-weight: 800; letter-spacing: .12em; color: #3D6B2A; display: flex; align-items: center; gap: 6px; }
+.adm-lyrics.off small { color: var(--muted); }
+.adm-lyrics b { font-size: 17px; font-weight: 800; line-height: 1.15; }
+.adm-lyrics em { font-style: normal; font-size: 13px; font-weight: 600; color: #3D6B2A; }
+.adm-lyrics.off em { color: var(--muted); }
+.adm-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--live); display: inline-block; animation: admPulse 1.6s ease-in-out infinite; }
+@keyframes admPulse { 50% { opacity: .35; } }
+.adm-h { margin: 6px 2px 0; font-size: 20px; font-weight: 800; }
+.adm-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.adm-q { position: relative; display: flex; flex-direction: column; justify-content: space-between; gap: 22px; min-height: 150px; padding: 16px; border-radius: 26px; background: var(--surface); border: 1px solid var(--border); color: var(--text); text-decoration: none; }
+.adm-q.off { opacity: .45; }
+.adm-ico { width: 52px; height: 52px; border-radius: 17px; display: grid; place-items: center; color: #07110B; }
+.adm-badge { position: absolute; top: 14px; right: 14px; padding: 3px 8px; border-radius: 999px; background: var(--live); color: #fff; font-size: 10.5px; font-weight: 800; letter-spacing: .08em; }
+.adm-txt { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.adm-txt b { font-size: 17px; font-weight: 800; }
+.adm-txt small { font-size: 12.5px; color: var(--muted); font-weight: 600; line-height: 1.3; }
+.adm-note { margin: 0 4px; font-size: 13px; color: var(--muted); }
+@media (min-width: 720px) { .adm-grid.three { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (prefers-reduced-motion: reduce) { .adm-dot { animation: none; } }
+
+/* Membros e cargos */
+.mb-counts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.mb-count { padding: 14px; border-radius: 22px; color: #07110B; display: flex; flex-direction: column; }
+.mb-count b { font-size: 30px; font-weight: 900; line-height: 1; letter-spacing: -1px; }
+.mb-count small { font-size: 13px; font-weight: 700; }
+.mb-filters { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }
+.mb-filters button { flex-shrink: 0; min-height: 40px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface); color: var(--text-soft); font-weight: 700; font-size: 14px; }
+.mb-filters button[aria-pressed="true"] { background: var(--cream); border-color: var(--cream); color: #07110B; }
+.mb-list { display: flex; flex-direction: column; border-radius: 24px; background: var(--surface); border: 1px solid var(--border); overflow: hidden; }
+.mb-row { display: flex; align-items: center; gap: 12px; padding: 12px 14px; }
+.mb-row + .mb-row { border-top: 1px solid var(--border); }
+.mb-av { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; color: #07110B; flex-shrink: 0; background-size: cover; background-position: center; }
+.mb-row .grow { display: flex; flex-direction: column; min-width: 0; }
+.mb-row b { font-size: 15.5px; font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mb-row small { font-size: 12.5px; color: var(--muted); }
+.mb-role { min-height: 34px; padding: 0 12px; border-radius: 999px; border: 0; font-size: 11.5px; font-weight: 800; letter-spacing: .08em; flex-shrink: 0; }
+.mb-pick { display: flex; flex-direction: column; gap: 8px; }
+.mb-pick button { min-height: 52px; border-radius: 18px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font-weight: 800; font-size: 16px; display: flex; align-items: center; gap: 10px; padding: 0 14px; }
+.mb-pick button[aria-pressed="true"] { border-color: var(--lime); }
+.mb-pick i { width: 14px; height: 14px; border-radius: 50%; }

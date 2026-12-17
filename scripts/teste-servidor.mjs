@@ -7,6 +7,7 @@
 import { randomUUID } from "node:crypto";
 const API = process.env.API || "http://localhost:3001";
 const DIRECTOR = process.env.DIRECTOR || "94900000000";
+const SENHA = "cafe com a galera no sabado";
 const ok = (cond, msg) => {
   if (!cond) throw new Error("FALHOU: " + msg);
   console.log("ok -", msg);
@@ -29,7 +30,7 @@ function device(nickname, phone = "11999990000") {
     nickname, email, call,
     get id() { return id; },
     async register() {
-      const r = await call("signup", { name: nickname, email, password: "senha123", phone, city: "Marabá", bairro: "Centro", religion: "adventista" });
+      const r = await call("signup", { name: nickname, email, password: SENHA, phone, city: "Marabá", bairro: "Centro", religion: "adventista" });
       id = r.me.id; token = r.token;
       return r.me;
     },
@@ -48,12 +49,12 @@ ok(true, "4 contas criadas");
 
 // contas: e-mail repetido, senha errada, login em outro aparelho
 let dup = false;
-try { await device("x").call("signup", { name: "Xavier", email: ana.email, password: "senha123", phone: "11988887777", city: "A", bairro: "B", religion: "visita" }); } catch (e) { dup = e.status === 409; }
+try { await device("x").call("signup", { name: "Xavier", email: ana.email, password: SENHA, phone: "11988887777", city: "A", bairro: "B", religion: "visita" }); } catch (e) { dup = e.status === 409; }
 ok(dup, "não deixa criar duas contas com o mesmo e-mail");
 let wrong = false;
 try { await device("x").call("login", { email: ana.email, password: "errada" }); } catch (e) { wrong = e.status === 401; }
 ok(wrong, "senha errada é recusada");
-const outro = await device("x").call("login", { email: ana.email, password: "senha123" });
+const outro = await device("x").call("login", { email: ana.email, password: SENHA });
 ok(outro.me.nickname === "Teste Ana" && outro.token, "login com e-mail e senha em outro aparelho");
 let bad = false;
 try { await device("x").call("signup", { name: "Y", email: "y@exemplo.com", password: "123", phone: "1", city: "", bairro: "", religion: "?" }); } catch (e) { bad = e.status === 400; }
@@ -83,6 +84,22 @@ await caio.call("liveLaunch", { kind: "aviso", question: "Teste do Caio" });
 ok(true, "editei a tag Professor (aoVivo): Caio passou a lançar momento");
 await coord.call("setMemberTags", { accountId: caio.id, tags: [] });
 await coord.call("tagSave", { id: prof.id, name: "Professor", color: prof.color, perms: ["root", "grupos"] });
+
+// cargos (Fase 6)
+let fraca = false;
+try { await device("x").call("signup", { name: "Zeca", email: `zeca.${Date.now()}@exemplo.com`, password: "senha123", phone: "11977776666", city: "A", bairro: "B", religion: "visita" }); } catch (e) { fraca = e.status === 400 && /fraca/i.test(e.message); }
+ok(fraca, "cadastro com senha fraca é recusado no servidor");
+let anaCargo = false;
+try { await ana.call("setCargo", { accountId: caio.id, cargo: "diretor" }); } catch (e) { anaCargo = e.status === 403; }
+ok(anaCargo, "só o Diretor troca cargos");
+await coord.call("setCargo", { accountId: caio.id, cargo: "professor" });
+ok((await caio.call("me")).cargo === "professor", "Diretor tornou o Caio Professor");
+ok((await coord.call("membersCargos")).find((m) => m.id === caio.id)?.cargo === "professor", "lista de cargos mostra o Caio como Professor");
+let ultimo = false;
+try { await coord.call("setCargo", { accountId: meDir.id, cargo: "jovem" }); } catch (e) { ultimo = e.status === 409; }
+ok(ultimo, "Diretor da configuração (ou o último) não perde o cargo");
+await coord.call("setCargo", { accountId: caio.id, cargo: "jovem" });
+ok((await caio.call("me")).cargo === "jovem", "Caio voltou a Jovem");
 
 // tempo real: abre o stream e espera um aviso
 const ac = new AbortController();

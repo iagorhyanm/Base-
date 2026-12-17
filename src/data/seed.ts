@@ -30,5 +30,6 @@ export const EMPTY_USER: User = {
   bairro: "",
   religion: "",
   perms: [],
+  cargo: "jovem",
   tags: [],
 };

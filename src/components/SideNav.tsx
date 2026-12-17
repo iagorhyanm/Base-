@@ -7,6 +7,7 @@ import { callServer, onCheckinChange, useAppState, useCoordinator } from "../dat
 import { licao } from "../data/licao";
 import { nextSaturday, shortDate } from "../utils";
 import { Logo } from "./Logo";
+import { IconeAdmin } from "./IconeAdmin";
 
 const cls = ({ isActive }: { isActive: boolean }) => `side-item${isActive ? " active" : ""}`;
 
@@ -45,9 +46,12 @@ export function SideNav() {
         </NavLink>
         <NavLink to="/perfil" className={cls}><UserRound size={22} aria-hidden="true" /><span>Perfil</span></NavLink>
       </div>
-      {(coord || perms.includes("root") || perms.includes("checkin") || perms.includes("telao") || perms.some((p) => ["membros", "tags", "notificar", "limpeza"].includes(p))) && (
+      {(coord || s.user.cargo !== "jovem" || perms.includes("root") || perms.includes("checkin") || perms.includes("telao") || perms.some((p) => ["membros", "tags", "notificar", "limpeza"].includes(p))) && (
         <div className="side-list side-lead" aria-label="Liderança" role="group">
           <span className="side-title">Liderança</span>
+          {s.user.cargo !== "jovem" && (
+            <NavLink to="/admin" className={cls}><span className="side-icon" style={{ display: "inline-flex", width: 22, height: 22 }}><IconeAdmin /></span><span>Administração</span></NavLink>
+          )}
           {coord && (
             <NavLink to="/ao-vivo" className={cls}>
               <Radio size={22} aria-hidden="true" color={live ? "var(--live)" : undefined} /><span>Ao vivo</span>

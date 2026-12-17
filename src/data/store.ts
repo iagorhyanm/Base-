@@ -21,7 +21,7 @@ export { MODE, serverNow } from "./api";
 type D<T = Record<string, any>> = { id: string; ref: string; data: T; created: number; updated: number; mine: boolean; device?: string };
 type Dev = {
   id: string; nickname: string; email: string | null; profile: Record<string, any>; created: number;
-  perms: string[]; tags: { id: string; name: string; color: string }[];
+  perms: string[]; tags: { id: string; name: string; color: string }[]; cargo?: User["cargo"];
 };
 
 // ---------------------------------------------------------------- cache bruto
@@ -86,6 +86,7 @@ function buildUser(): User {
     religion: p.religion || "",
     perms: me.perms ?? [],
     tags: me.tags ?? [],
+    cargo: me.cargo ?? "jovem",
   };
 }
 
@@ -380,6 +381,19 @@ export async function signup(data: SignupData) {
 /** Entra com e-mail e senha. */
 export async function login(email: string, password: string) {
   await enter(await call("login", { email, password }));
+}
+
+/**
+ * Para a animação do login: confere a senha no servidor e devolve uma função
+ * que só abre a sessão quando a animação pede (a tela do Feed aparece por baixo).
+ */
+export async function loginPrepare(email: string, password: string) {
+  const r = await call<{ token: string; me: Dev }>("login", { email, password });
+  return () => enter(r);
+}
+export async function signupPrepare(data: SignupData) {
+  const r = await call<{ token: string; me: Dev }>("signup", { ...data });
+  return () => enter(r);
 }
 
 /** Sai da conta neste aparelho. */

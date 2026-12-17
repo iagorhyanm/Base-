@@ -12,6 +12,7 @@
  *   ref    = a quem o doc se liga (post, momento, jogo...)
  *   uniq   = chave única opcional (ex.: um amém por aparelho em cada post)
  */
+import { forcaSenha } from "./senha.js";
 import { parseCommand as parseLyricsCommand, canRun as canRunLyrics, songSchema, orderSchema } from "./lyrics.js";
 
 export const MAX_ROOT_PLAYERS = 200;
@@ -37,6 +38,10 @@ export const PERMS = {
   telao: "Controlar o telão pelo celular (slides, Base Root, enquete, envelope e check-in) e enviar apresentações",
 };
 export const ALL_PERMS = [...Object.keys(PERMS), "limpeza"];
+
+/** Cargos: vêm das tags de sistema (Diretoria, Coordenador, Professor). Sem nenhuma delas = jovem. */
+export const CARGOS = ["diretor", "coordenador", "professor", "jovem"];
+const CARGO_TAG = { diretor: "diretoria", coordenador: "coordenador", professor: "professor" };
 const DEFAULT_TAGS = [
   { key: "diretoria", name: "Diretoria", color: "#C8F169", perms: ALL_PERMS, system: true, sort: 1 },
   { key: "coordenador", name: "Coordenador", color: "#6CC4E8", perms: ["aoVivo", "envelope", "root", "grupos", "checkin", "telao", "moderar", "notificar", "membros"], system: false, sort: 2 },
@@ -305,10 +310,19 @@ export function createCore(store, opts) {
   function publicDevice(d) {
     return { id: d.id, nickname: d.nickname, profile: d.profile ?? {}, created: d.created };
   }
+  /** Cargo da conta pelas tags: diretor > coordenador > professor > jovem. */
+  function cargoOf(acc, tags) {
+    const mine = new Set(acc.profile?.tags ?? []);
+    for (const c of ["diretor", "coordenador", "professor"]) {
+      if (tags.some((t) => t.data.key === CARGO_TAG[c] && mine.has(t.id))) return c;
+    }
+    return "jovem";
+  }
   async function publicMe(acc) {
     const perms = [...(await permsOf(acc))];
-    const tags = (await allTags()).filter((t) => (acc.profile?.tags ?? []).includes(t.id)).map((t) => ({ id: t.id, name: t.data.name, color: t.data.color }));
-    return { ...publicDevice(acc), email: acc.email ?? null, perms, tags };
+    const all = await allTags();
+    const tags = all.filter((t) => (acc.profile?.tags ?? []).includes(t.id)).map((t) => ({ id: t.id, name: t.data.name, color: t.data.color }));
+    return { ...publicDevice(acc), email: acc.email ?? null, perms, tags, cargo: cargoOf(acc, all) };
   }
 
   const ops = {
@@ -318,7 +332,7 @@ export function createCore(store, opts) {
       const e = clip(email, 190).trim().toLowerCase();
       if (n.length < 2) fail(400, "Escreva seu nome.");
       if (!isEmail(e)) fail(400, "E-mail inválido.");
-      if (String(password ?? "").length < 6) fail(400, "A senha precisa ter pelo menos 6 caracteres.");
+      if (forcaSenha(password).nivel !== "forte") fail(400, "Senha fraca: use 15 ou mais caracteres (tipo 3 palavras) e evite senhas comuns.");
       if (normPhone(phone).length < 10) fail(400, "Telefone inválido. Use DDD + número.");
       if (!clip(city, 60).trim()) fail(400, "Escreva sua cidade.");
       if (!clip(bairro, 60).trim()) fail(400, "Escreva seu bairro.");
@@ -884,6 +898,43 @@ export function createCore(store, opts) {
       await store.putDevice({ ...acc, profile: { ...acc.profile, tags: next } });
       await store.addChange(["members"]);
       return true;
+    },
+
+    /** Diretor: lista de membros com o cargo, o PG e os sábados de presença (check-ins). */
+    async membersCargos(ctx) {
+      if (!can(ctx, "limpeza")) fail(403, "Só o Diretor vê os cargos.");
+      const [accounts, tags, checks] = await Promise.all([store.listDevices(), allTags(), store.findDocs("checkins", {})]);
+      const sab = new Map();
+      for (const c of checks) if (c.data.result === "ok") sab.set(c.device, (sab.get(c.device) ?? 0) + 1);
+      return accounts
+        .filter((a) => a.email)
+        .map((a) => ({
+          id: a.id, name: a.nickname, pg: a.profile?.pg ?? "", avatarColor: a.profile?.avatarColor ?? "#C6F432", avatarUrl: a.profile?.avatarUrl ?? null,
+          cargo: cargoOf(a, tags), saturdays: sab.get(a.id) ?? 0, phoneDirector: directorPhones.includes(normPhone(a.profile?.phone)),
+        }))
+        .sort((x, y) => CARGOS.indexOf(x.cargo) - CARGOS.indexOf(y.cargo) || x.name.localeCompare(y.name, "pt-BR"));
+    },
+
+    /** Diretor troca o cargo de alguém. O último Diretor não pode deixar de ser Diretor. */
+    async setCargo(ctx, { accountId, cargo }) {
+      if (!can(ctx, "limpeza")) fail(403, "Só o Diretor troca cargos.");
+      if (!CARGOS.includes(cargo)) fail(400, "Cargo inválido.");
+      const acc = (await store.getDevice(accountId)) ?? fail(404, "Membro não encontrado.");
+      const tags = await allTags();
+      const cargoTagIds = new Set(tags.filter((t) => Object.values(CARGO_TAG).includes(t.data.key)).map((t) => t.id));
+      const before = cargoOf(acc, tags);
+      if (before === "diretor" && cargo !== "diretor") {
+        const dir = tags.find((t) => t.data.key === "diretoria");
+        const dirs = (await store.listDevices()).filter((a) => (a.profile?.tags ?? []).includes(dir?.id));
+        if (dirs.length <= 1) fail(409, "A Base precisa de pelo menos um Diretor. Promova outra pessoa antes.");
+        if (directorPhones.includes(normPhone(acc.profile?.phone))) fail(409, "Esse telefone é da Diretoria nas configurações do servidor. Ele volta a ser Diretor ao entrar.");
+      }
+      const target = tags.find((t) => t.data.key === CARGO_TAG[cargo]);
+      const next = (acc.profile?.tags ?? []).filter((id) => !cargoTagIds.has(id));
+      if (target) next.push(target.id);
+      await store.putDevice({ ...acc, profile: { ...acc.profile, tags: next } });
+      await store.addChange(["members"]);
+      return { cargo };
     },
 
     /** Diretoria: gera uma senha nova para quem esqueceu (desconecta os outros aparelhos dessa conta). */

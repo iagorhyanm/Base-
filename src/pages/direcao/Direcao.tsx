@@ -28,7 +28,8 @@ export default function Direcao() {
     perms.includes("notificar") && { k: "notificar", l: "Notificar" },
     perms.includes("limpeza") && { k: "limpeza", l: "Limpeza" },
   ].filter(Boolean) as { k: string; l: string }[];
-  const [aba, setAba] = useState(abas[0]?.k ?? "");
+  const pedida = new URLSearchParams(location.search).get("aba");
+  const [aba, setAba] = useState(abas.find((a) => a && a.k === pedida)?.k ?? abas[0]?.k ?? "");
   const [tags, setTags] = useState<Tag[]>([]);
   const loadTags = useCallback(() => callServer<Tag[]>("tagsList").then(setTags).catch(() => undefined), []);
   useEffect(() => {
